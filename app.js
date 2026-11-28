@@ -1,9 +1,9 @@
 // NUMERIQ AI 2.2 — guardado protegido de importaciones y combinaciones; conserva el formato de datos.
 // NUMERIQ AI 2.0 — nombres de juegos y sorteos separados en el historial.
-const trisDraws=['Mediodía','De las 3','De las 7','Clásico','Extra'];
+const trisDraws=['Mediodía','De las 3','Extra','De las 7','Clásico'];
 const chispazoDraws=['De las 3 de la tarde','De las 9 de la noche'];
 const games=[
- {id:'tris',name:'TRIS',icon:'▦',desc:'Mediodía · De las 3 · De las 7 · Clásico · Extra',modes:['3 cifras','4 cifras','5 cifras','Pares'],digits:5},
+ {id:'tris',name:'TRIS',icon:'▦',desc:'Mediodía · De las 3 · Extra · De las 7 · Clásico',modes:['3 cifras','4 cifras','5 cifras','Pares'],digits:5},
  {id:'chispazo',name:'CHISPAZO',icon:'✧',desc:'Dos sorteos independientes: 3 de la tarde y 9 de la noche · 5 números del 1 al 28',modes:['5 números'],digits:0},
  {id:'melate',name:'MELATE',icon:'◉',desc:'Sorteo independiente',modes:['6 números'],digits:0},
  {id:'revancha',name:'REVANCHA',icon:'↗',desc:'Sorteo independiente',modes:['6 números'],digits:0},
