@@ -58,27 +58,43 @@ document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
  const status=$('#importStatus');if(status)status.textContent='Copia de seguridad descargada. Guárdala fuera del teléfono para proteger tus datos.';
 }
 async function restoreBackup(file){
+ const status=$('#importStatus');
  const payload=JSON.parse(await file.text());
  if(!payload||payload.app!=='NUMERIQ AI'||!Array.isArray(payload.records)||!Array.isArray(payload.tracked))throw Error('El archivo no es una copia de seguridad válida de NUMERIQ AI.');
+ if(!payload.records.length)throw Error('El respaldo no contiene historiales para restaurar.');
  const groupKey=r=>[r.gameId||'',r.draw||'',r.mode||'',r.file||''].join('|');
  const entryList=r=>Array.isArray(r.entries)?r.entries:(r.values||[]).map(value=>({value,date:r.date||''}));
  const entryKey=e=>[e.drawNo||e.sourceId||'',e.date||'',e.value??e].join('|');
  const mergedRecords=new Map();
  [...records,...payload.records].forEach(r=>{
-  if(!r||typeof r!=='object')return;
+  if(!r||typeof r!=='object'||!r.gameId)return;
   const k=groupKey(r),existing=mergedRecords.get(k);
-  if(!existing){mergedRecords.set(k,{...r,entries:entryList(r).map(e=>({...e}))});return}
-  const entries=new Map(entryList(existing).map(e=>[entryKey(e),e]));
-  entryList(r).forEach(e=>{const ek=entryKey(e);if(!entries.has(ek))entries.set(ek,{...e})});
-  mergedRecords.set(k,{...existing,...r,entries:[...entries.values()],values:[...entries.values()].map(e=>String(e.value)),count:entries.size});
+  if(!existing){mergedRecords.set(k,{...r,entries:entryList(r).filter(e=>e&&e.value!==undefined).map(e=>({...e}))});return}
+  const entries=new Map(entryList(existing).filter(e=>e&&e.value!==undefined).map(e=>[entryKey(e),e]));
+  entryList(r).filter(e=>e&&e.value!==undefined).forEach(e=>{const ek=entryKey(e);if(!entries.has(ek))entries.set(ek,{...e})});
+  const combined=[...entries.values()];
+  mergedRecords.set(k,{...existing,...r,entries:combined,values:combined.map(e=>String(e.value)),count:combined.length});
  });
  const comboKeyFn=c=>[c.gameId||'',c.draw||'',c.mode||'',c.value||'',c.createdAt||'',c.strategy||''].join('|');
- const mergedTracked=new Map(tracked.map(c=>[comboKeyFn(c),c]));
- payload.tracked.forEach(c=>{if(c&&typeof c==='object'&&!mergedTracked.has(comboKeyFn(c)))mergedTracked.set(comboKeyFn(c),c)});
+ const mergedTracked=new Map(tracked.filter(c=>c&&typeof c==='object').map(c=>[comboKeyFn(c),c]));
+ payload.tracked.filter(c=>c&&typeof c==='object').forEach(c=>{if(!mergedTracked.has(comboKeyFn(c)))mergedTracked.set(comboKeyFn(c),c)});
+ const nextRecords=[...mergedRecords.values()],nextTracked=[...mergedTracked.values()];
  const oldRecords=records,oldTracked=tracked;
- records=[...mergedRecords.values()];tracked=[...mergedTracked.values()];
- if(!persist()){records=oldRecords;tracked=oldTracked;throw Error('No se pudo guardar el respaldo. Los datos actuales en memoria se conservaron.')}
- const status=$('#importStatus');if(status)status.textContent=`Respaldo integrado: ${payload.records.length} grupos y ${payload.tracked.length} combinaciones revisados. Se combinaron entradas sin duplicar ni reemplazar los resultados actuales.`;
+ const previousRecords=localStorage.getItem(key),previousCombos=localStorage.getItem(comboKey);
+ try{
+  records=nextRecords;tracked=nextTracked;
+  updateTrackedHits();
+  localStorage.setItem(key,JSON.stringify(records));
+  localStorage.setItem(comboKey,JSON.stringify(tracked));
+ }catch(err){
+  records=oldRecords;tracked=oldTracked;
+  try{if(previousRecords===null)localStorage.removeItem(key);else localStorage.setItem(key,previousRecords)}catch(_){}
+  try{if(previousCombos===null)localStorage.removeItem(comboKey);else localStorage.setItem(comboKey,previousCombos)}catch(_){}
+  throw Error('No se pudo guardar el respaldo: '+err.message+'. Los datos anteriores se conservaron cuando el navegador lo permitió.');
+ }
+ if(status)status.textContent=`Respaldo guardado: ${payload.records.length} grupos y ${payload.tracked.length} combinaciones. Actualizando la pantalla…`;
+ // Dejar que el navegador pinte la confirmación antes de reconstruir los paneles.
+ setTimeout(()=>{try{renderAll();if(status)status.textContent=`Restauración completada: ${records.length} grupos de historial y ${tracked.length} combinaciones cargadas. Tus datos anteriores se combinaron sin borrarlos.`}catch(err){if(status)status.textContent='Los datos sí quedaron guardados, pero hubo un problema al actualizar la pantalla. Recarga la página: '+err.message}},50);
 }
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function norm(s){return String(s??'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim()}
