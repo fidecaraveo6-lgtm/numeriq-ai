@@ -1,4 +1,4 @@
-// NUMERIQ AI 2.3.2 — guardado protegido de importaciones y combinaciones; conserva el formato de datos.
+// NUMERIQ AI 2.4 — motor TRIS aislado por sorteo y backtesting cronológico unificado.
 // NUMERIQ AI 2.0 — nombres de juegos y sorteos separados en el historial.
 const trisDraws=['Mediodía','De las 3','Extra','De las 7','Clásico'];
 const chispazoDraws=['De las 3 de la tarde','De las 9 de la noche'];
@@ -343,31 +343,33 @@ function selectedDraw(){return active?.id==='tris'?$('#trisDraw').value:active?.
 
 // Backtesting cronológico: cada resultado se compara con una predicción basada SOLO en resultados anteriores.
 
+function trisWeightsFromHistory(history,windowSize=30){
+ const sample=history.slice(-windowSize).map(v=>String(v).replace(/\D/g,'')).filter(v=>v.length===5);
+ return Array.from({length:5},(_,pos)=>{
+  const weights=Array(10).fill(1);
+  sample.forEach((value,index)=>{const age=sample.length-1-index;weights[Number(value[pos])]+=Math.pow(.97,age)});
+  return weights;
+ });
+}
+function trisBestFromHistory(history,windowSize=30){
+ const weights=trisWeightsFromHistory(history,windowSize);
+ return weights.map(row=>String(row.reduce((best,w,d)=>w>row[best]?d:best,0))).join('');
+}
 function backtestTris(values){
  const rows=values.map(v=>String(v).replace(/\D/g,'')).filter(v=>v.length===5);
- if(rows.length<8)return `<div class="position-panel"><h3>Comparador histórico de estrategias</h3><p class="muted">Se necesitan al menos 8 resultados válidos para comparar estrategias.</p></div>`;
- const names=['E-FALTANTE','A-ATRASADO','C-CALIENTE','F-FRÍO','M-COMÚN','H1-EAC','H2-ACP','H3-ESCALERA','SNIPER ATRASADO','SNIPER POOL'];
- const totals=names.map(name=>({name,tested:0,positionHits:0,exact:0}));
+ const windows=[7,15,30,60];
+ if(rows.length<8)return `<div class="position-panel"><h3>Backtesting TRIS</h3><p class="muted">Se necesitan al menos 8 resultados válidos; hay ${rows.length}.</p></div>`;
+ const totals=windows.map(windowSize=>({windowSize,tested:0,positionHits:0,exact:0}));
  for(let i=7;i<rows.length;i++){
-  const history=rows.slice(Math.max(0,i-50),i),actual=rows[i],matrix=Array.from({length:5},()=>Array(10).fill(0)),last=Array.from({length:5},()=>Array(10).fill(history.length+1));
-  history.forEach((v,idx)=>v.split('').forEach((d,p)=>{matrix[p][Number(d)]+=Math.pow(.985,history.length-1-idx);last[p][Number(d)]=history.length-idx}));
-  const funcs=[
-   (p,d)=>1+last[p][d]*.20,
-   (p,d)=>1+Math.min(last[p][d],35)*.28,
-   (p,d)=>1+matrix[p][d]*.85,
-   (p,d)=>1+1/(1+matrix[p][d])*8,
-   (p,d)=>1+matrix[p][d]*.55+Math.min(last[p][d],15)*.05,
-   (p,d)=>1+matrix[p][d]*.35+last[p][d]*.10,
-   (p,d)=>1+matrix[p][d]*.25+(d===(p+history.length)%10?1.5:0),
-   (p,d)=>1+matrix[p][d]*.25+((d+p)%3===0?2:0),
-   (p,d)=>1+Math.min(last[p][d],25)*.18+1/(1+matrix[p][d])*4,
-   (p,d)=>1+matrix[p][d]*.45+Math.min(last[p][d],20)*.08
-  ];
-  funcs.forEach((fn,k)=>{let guess='',hits=0;for(let p=0;p<5;p++){let best=0;for(let d=0;d<10;d++)if(fn(p,d)>fn(p,best))best=d;guess+=best}for(let p=0;p<5;p++)if(guess[p]===actual[p])hits++;totals[k].tested++;totals[k].positionHits+=hits;if(guess===actual)totals[k].exact++});
+  const prior=rows.slice(0,i),actual=rows[i];
+  totals.forEach(stat=>{
+   const guess=trisBestFromHistory(prior,stat.windowSize);
+   let hits=0;for(let p=0;p<5;p++)if(guess[p]===actual[p])hits++;
+   stat.tested++;stat.positionHits+=hits;if(guess===actual)stat.exact++;
+  });
  }
- totals.sort((a,b)=>(b.positionHits/b.tested)-(a.positionHits/a.tested));
- const body=totals.map((r,i)=>`<tr><td>${i+1}</td><td>${escapeHtml(r.name)}</td><td>${(r.positionHits/r.tested).toFixed(2)} / 5</td><td>${r.exact}</td><td>${(r.exact/r.tested*100).toFixed(3)}%</td></tr>`).join('');
- return `<div class="position-panel"><h3>Comparador histórico · 10 estrategias TRIS</h3><p class="muted">Evaluación cronológica: los resultados con fecha se ordenan de más antiguo a más reciente y cada estrategia usa únicamente hasta 50 resultados anteriores al que se está probando. Para comparar de forma reproducible se toma el dígito de mayor peso en cada posición, incluyendo el 0; es una aproximación determinista del motor, no una reproducción de sus sorteos aleatorios. El promedio aleatorio teórico es 0.5 aciertos posicionales de 5 por jugada.</p><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th>Pos.</th><th>Estrategia</th><th>Aciertos posicionales promedio</th><th>Directas exactas</th><th>Tasa exacta</th></tr></thead><tbody>${body}</tbody></table></div><p class="muted">El orden refleja este histórico, no una ventaja garantizada en próximos sorteos. Las puntuaciones y frecuencias no cambian las probabilidades matemáticas del sorteo.</p></div>`;
+ const body=totals.map((r,i)=>`<tr><td>${r.windowSize}</td><td>${(r.positionHits/r.tested).toFixed(3)} / 5</td><td>${r.exact}</td><td>${(r.exact/r.tested*100).toFixed(4)}%</td></tr>`).join('');
+ return `<div class="position-panel"><h3>Backtesting cronológico · ventanas TRIS</h3><p class="muted">Cada predicción usa exclusivamente resultados anteriores del mismo sorteo. El generador y esta prueba comparten la misma función de puntuación: frecuencia posicional con decaimiento temporal y ventana limitada.</p><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th>Historial usado</th><th>Aciertos posicionales promedio</th><th>Directas exactas</th><th>Tasa exacta</th></tr></thead><tbody>${body}</tbody></table></div><p class="muted">Referencia aleatoria: 0.5 aciertos posicionales de 5 en promedio y 0.001% de probabilidad de una directa exacta por jugada. Los resultados históricos no garantizan ventaja futura.</p></div>`;
 }
 
 
@@ -443,22 +445,14 @@ document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{sho
 function randUnique(max,n){const s=new Set();while(s.size<n)s.add(1+Math.floor(Math.random()*max));return [...s].sort((a,b)=>a-b)}
 function weightedPick(weights){const total=weights.reduce((a,b)=>a+b,0);if(!total)return Math.floor(Math.random()*weights.length);let r=Math.random()*total;for(let i=0;i<weights.length;i++){r-=weights[i];if(r<0)return i}return weights.length-1}
 function trisPositionWeights(draw,digits){
+ // Solo consulta el historial del sorteo seleccionado; no mezcla otros horarios.
  const own=allEntriesFor('tris',draw).map(e=>String(e.value).replace(/\D/g,'')).filter(v=>v.length===5);
- const others=trisDraws.filter(name=>name!==draw).flatMap(name=>allEntriesFor('tris',name).map(e=>String(e.value).replace(/\D/g,'')).filter(v=>v.length===5));
- return Array.from({length:digits},(_,pos)=>{
-  const ownCounts=Array(10).fill(1),crossCounts=Array(10).fill(0);
-  own.forEach(v=>ownCounts[Number(v[pos])]++);
-  others.forEach(v=>crossCounts[Number(v[pos])]++);
-  const crossTotal=crossCounts.reduce((a,b)=>a+b,0);
-  // El sorteo seleccionado domina (80%); los otros horarios aportan una señal secundaria (20%).
-  // No se copian resultados completos de otros sorteos: solo se combinan frecuencias por posición.
-  return ownCounts.map((weight,digit)=>weight*.8+(crossTotal?crossCounts[digit]*(own.length/Math.max(1,crossTotal))*.2:0));
- });
+ return trisWeightsFromHistory(own,30).slice(0,digits);
 }
 function numberWeights(gameId,draw,max){const vals=allEntriesFor(gameId,draw).map(e=>String(e.value));const counts=Array(max).fill(1);vals.forEach(v=>v.split(/[ ·,;\s]+/).forEach(token=>{const n=Number(token);if(Number.isInteger(n)&&n>=1&&n<=max)counts[n-1]++}));return counts}
 function generateOne(){
  const mode=$('#mode').value,draw=selectedDraw();
- if(active.id==='tris'){const d=mode==='3 cifras'?3:mode==='4 cifras'?4:5;if(mode==='Pares')return String(Math.floor(Math.random()*100)).padStart(2,'0');const weights=trisPositionWeights(draw,d);return Array.from({length:d},(_,i)=>String(weightedPick(weights[i]))).join('')}
+ if(active.id==='tris'){const d=mode==='3 cifras'?3:mode==='4 cifras'?4:5;if(mode==='Pares')return String(Math.floor(Math.random()*100)).padStart(2,'0');const weights=trisPositionWeights(draw,d);return weights.map(row=>String(row.reduce((best,w,digit)=>w>row[best]?digit:best,0))).join('')}
  if(active.id==='zodiaco'){const digits=zodiacDigitWeights().map(weights=>String(weightedPick(weights))).join('');const sign=zodiac[weightedPick(zodiacSignWeights())];return `${digits} | ${sign}`;}
  if(active.id==='chispazo'){const weights=numberWeights('chispazo',draw,28),chosen=new Set();while(chosen.size<5){const idx=weightedPick(weights);chosen.add(idx+1)}return [...chosen].sort((a,b)=>a-b).map(n=>String(n).padStart(2,'0')).join(' · ');
  }
@@ -467,38 +461,7 @@ function generateOne(){
 // Motor experimental de diez estrategias para TRIS: pondera frecuencia, recencia y ausencia por posición.
 function trisStrategyRows(draw){
  const entries=allEntriesFor('tris',draw).map(e=>String(e.value).replace(/\D/g,'')).filter(v=>v.length===5);
- const matrix=Array.from({length:5},(_,p)=>Array(10).fill(0));
- entries.forEach((v,idx)=>v.split('').forEach((d,p)=>{matrix[p][Number(d)]+=Math.pow(.985,entries.length-1-idx)}));
- const lastSeen=Array.from({length:5},()=>Array(10).fill(entries.length+1));
- entries.forEach((v,idx)=>v.split('').forEach((d,p)=>lastSeen[p][Number(d)]=entries.length-idx));
- const strategies=[
-  ['E-FALTANTE',(p,d)=>1+lastSeen[p][d]*.20],
-  ['A-ATRASADO',(p,d)=>1+Math.min(lastSeen[p][d],35)*.28],
-  ['C-CALIENTE',(p,d)=>1+matrix[p][d]*.85],
-  ['F-FRÍO',(p,d)=>1+1/(1+matrix[p][d]) * 8],
-  ['M-COMÚN',(p,d)=>1+matrix[p][d]*.55+Math.min(lastSeen[p][d],15)*.05],
-  ['H1-EAC',(p,d)=>1+matrix[p][d]*.35+lastSeen[p][d]*.10],
-  ['H2-ACP',(p,d)=>1+matrix[p][d]*.25+(d===Number(String((p+draw.length)%10))?1.5:0)],
-  ['H3-ESCALERA',(p,d)=>1+matrix[p][d]*.25+((d+p)%3===0?2:0)],
-  ['SNIPER ATRASADO',(p,d)=>1+Math.min(lastSeen[p][d],25)*.18+1/(1+matrix[p][d])*4],
-  ['SNIPER POOL',(p,d)=>1+matrix[p][d]*.45+Math.min(lastSeen[p][d],20)*.08]
- ];
- const seen=new Set(),rows=[];
- for(const [name,weightFn] of strategies){
-  let value='';
-  for(let p=0;p<5;p++){
-   const weights=Array.from({length:10},(_,d)=>weightFn(p,d));
-   value+=String(weightedPick(weights));
-  }
-  if(seen.has(value)){
-   for(let tries=0;tries<8&&seen.has(value);tries++){
-    value=Array.from({length:5},(_,p)=>String(weightedPick(Array.from({length:10},(_,d)=>weightFn(p,d))))).join('');
-   }
-  }
-  seen.add(value);
-  rows.push({name,value});
- }
- return rows;
+ return [7,15,30,60].map(windowSize=>({name:`VENTANA ${windowSize}`,value:trisBestFromHistory(entries,windowSize)}));
 }
 
 // Genera combinaciones de 6 números con cobertura y diversidad entre jugadas.
