@@ -356,7 +356,7 @@ function trisBestFromHistory(history,windowSize=30){
  return weights.map(row=>String(row.reduce((best,w,d)=>w>row[best]?d:best,0))).join('');
 }
 function backtestTris(values){
- const rows=values.map(v=>String(v).replace(/\\D/g,'')).filter(v=>v.length===5);
+ const rows=values.map(v=>String(v).replace(/\D/g,'')).filter(v=>v.length===5);
  const windows=[7,15,30,60];
  // Las cuatro ventanas se comparan sobre exactamente los mismos resultados objetivo.
  if(rows.length<61)return `<div class="position-panel"><h3>Backtesting TRIS</h3><p class="muted">Se necesitan al menos 61 resultados válidos para comparar justamente las cuatro ventanas; hay ${rows.length}.</p></div>`;
