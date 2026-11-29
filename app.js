@@ -356,11 +356,12 @@ function trisBestFromHistory(history,windowSize=30){
  return weights.map(row=>String(row.reduce((best,w,d)=>w>row[best]?d:best,0))).join('');
 }
 function backtestTris(values){
- const rows=values.map(v=>String(v).replace(/\D/g,'')).filter(v=>v.length===5);
+ const rows=values.map(v=>String(v).replace(/\\D/g,'')).filter(v=>v.length===5);
  const windows=[7,15,30,60];
- if(rows.length<8)return `<div class="position-panel"><h3>Backtesting TRIS</h3><p class="muted">Se necesitan al menos 8 resultados válidos; hay ${rows.length}.</p></div>`;
+ // Las cuatro ventanas se comparan sobre exactamente los mismos resultados objetivo.
+ if(rows.length<61)return `<div class="position-panel"><h3>Backtesting TRIS</h3><p class="muted">Se necesitan al menos 61 resultados válidos para comparar justamente las cuatro ventanas; hay ${rows.length}.</p></div>`;
  const totals=windows.map(windowSize=>({windowSize,tested:0,positionHits:0,exact:0}));
- for(let i=7;i<rows.length;i++){
+ for(let i=60;i<rows.length;i++){
   const prior=rows.slice(0,i),actual=rows[i];
   totals.forEach(stat=>{
    const guess=trisBestFromHistory(prior,stat.windowSize);
@@ -368,10 +369,9 @@ function backtestTris(values){
    stat.tested++;stat.positionHits+=hits;if(guess===actual)stat.exact++;
   });
  }
- const body=totals.map((r,i)=>`<tr><td>${r.windowSize}</td><td>${(r.positionHits/r.tested).toFixed(3)} / 5</td><td>${r.exact}</td><td>${(r.exact/r.tested*100).toFixed(4)}%</td></tr>`).join('');
- return `<div class="position-panel"><h3>Backtesting cronológico · ventanas TRIS</h3><p class="muted">Cada predicción usa exclusivamente resultados anteriores del mismo sorteo. El generador y esta prueba comparten la misma función de puntuación: frecuencia posicional con decaimiento temporal y ventana limitada.</p><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th>Historial usado</th><th>Aciertos posicionales promedio</th><th>Directas exactas</th><th>Tasa exacta</th></tr></thead><tbody>${body}</tbody></table></div><p class="muted">Referencia aleatoria: 0.5 aciertos posicionales de 5 en promedio y 0.001% de probabilidad de una directa exacta por jugada. Los resultados históricos no garantizan ventaja futura.</p></div>`;
+ const body=totals.map(r=>`<tr><td>${r.windowSize}</td><td>${(r.positionHits/r.tested).toFixed(3)} / 5</td><td>${r.exact}</td><td>${(r.exact/r.tested*100).toFixed(4)}%</td></tr>`).join('');
+ return `<div class="position-panel"><h3>Backtesting cronológico · ventanas TRIS</h3><p class="muted">Las cuatro ventanas se prueban contra los mismos resultados y en orden cronológico. Cada predicción usa exclusivamente resultados anteriores del mismo sorteo. El generador y esta prueba comparten la misma función de puntuación: frecuencia posicional con decaimiento temporal y ventana limitada.</p><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th>Historial usado</th><th>Aciertos posicionales promedio</th><th>Directas exactas</th><th>Tasa exacta</th></tr></thead><tbody>${body}</tbody></table></div><p class="muted">Referencia aleatoria: 0.5 aciertos posicionales de 5 en promedio y 0.001% de probabilidad de una directa exacta por jugada. Los resultados históricos no garantizan ventaja futura.</p></div>`;
 }
-
 
 
 function trisCrossBacktest(draw){
