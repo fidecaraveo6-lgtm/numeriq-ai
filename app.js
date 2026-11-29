@@ -344,7 +344,8 @@ function selectedDraw(){return active?.id==='tris'?$('#trisDraw').value:active?.
 // Backtesting cronológico: cada resultado se compara con una predicción basada SOLO en resultados anteriores.
 
 function trisWeightsFromHistory(history,windowSize=30){
- const sample=history.slice(-windowSize).map(v=>String(v).replace(/\D/g,'')).filter(v=>v.length===5);
+ // Primero valida y después recorta: así una fila dañada no reduce la ventana útil.
+ const sample=history.map(v=>String(v).replace(/\D/g,'')).filter(v=>v.length===5).slice(-windowSize);
  return Array.from({length:5},(_,pos)=>{
   const weights=Array(10).fill(1);
   sample.forEach((value,index)=>{const age=sample.length-1-index;weights[Number(value[pos])]+=Math.pow(.97,age)});
@@ -444,9 +445,14 @@ function updateStatsPanel(){if(!active)return;const draw=selectedDraw(),orderedE
 document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{showTab(b.dataset.tab);if(b.dataset.tab==='stats')updateStatsPanel()}));$('#trisDraw').addEventListener('change',updateStatsPanel);$('#chispazoDraw').addEventListener('change',updateStatsPanel);$('#mode').addEventListener('change',updateStatsPanel);$('#closeModal').onclick=()=>$('#modal').hidden=true;$('#modal').addEventListener('click',e=>{if(e.target.id==='modal')$('#modal').hidden=true});
 function randUnique(max,n){const s=new Set();while(s.size<n)s.add(1+Math.floor(Math.random()*max));return [...s].sort((a,b)=>a-b)}
 function weightedPick(weights){const total=weights.reduce((a,b)=>a+b,0);if(!total)return Math.floor(Math.random()*weights.length);let r=Math.random()*total;for(let i=0;i<weights.length;i++){r-=weights[i];if(r<0)return i}return weights.length-1}
+function trisHistoryForDraw(draw){
+ // Orden cronológico ascendente y aislamiento estricto del sorteo seleccionado.
+ return allEntriesFor('tris',draw).map((entry,index)=>({...entry,_order:index}))
+  .sort((a,b)=>{const da=dateRank(a.date),db=dateRank(b.date);return da&&db?da-db:da?1:db?-1:a._order-b._order})
+  .map(entry=>String(entry.value).replace(/\D/g,'')).filter(value=>value.length===5);
+}
 function trisPositionWeights(draw,digits){
- // Solo consulta el historial del sorteo seleccionado; no mezcla otros horarios.
- const own=allEntriesFor('tris',draw).map(e=>String(e.value).replace(/\D/g,'')).filter(v=>v.length===5);
+ const own=trisHistoryForDraw(draw);
  return trisWeightsFromHistory(own,30).slice(0,digits);
 }
 function numberWeights(gameId,draw,max){const vals=allEntriesFor(gameId,draw).map(e=>String(e.value));const counts=Array(max).fill(1);vals.forEach(v=>v.split(/[ ·,;\s]+/).forEach(token=>{const n=Number(token);if(Number.isInteger(n)&&n>=1&&n<=max)counts[n-1]++}));return counts}
@@ -460,7 +466,7 @@ function generateOne(){
 }
 // Motor experimental de diez estrategias para TRIS: pondera frecuencia, recencia y ausencia por posición.
 function trisStrategyRows(draw){
- const entries=allEntriesFor('tris',draw).map(e=>String(e.value).replace(/\D/g,'')).filter(v=>v.length===5);
+ const entries=trisHistoryForDraw(draw);
  return [7,15,30,60].map(windowSize=>({name:`VENTANA ${windowSize}`,value:trisBestFromHistory(entries,windowSize)}));
 }
 
