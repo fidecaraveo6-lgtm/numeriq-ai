@@ -449,26 +449,57 @@ function trisWeightsFromHistory(history,windowSize=30){
   return weights;
  });
 }
+function trisCandidatesFromHistory(history,count=1,digits=5,windowSize=30){
+ const limit=Math.max(1,Math.min(100,Number(count)||1));
+ const positions=trisWeightsFromHistory(history,windowSize).slice(5-digits);
+ const ranked=positions.map(row=>row.map((weight,digit)=>({digit,weight}))
+  .sort((a,b)=>b.weight-a.weight||a.digit-b.digit));
+ const score=indices=>indices.reduce((total,index,pos)=>total+Math.log(Math.max(1e-9,ranked[pos][index].weight)),0);
+ const start=Array(digits).fill(0),frontier=[{indices:start,score:score(start)}],seen=new Set([start.join(',')]),out=[];
+ while(out.length<limit&&frontier.length){
+  frontier.sort((a,b)=>b.score-a.score||a.indices.join(',').localeCompare(b.indices.join(',')));
+  const current=frontier.shift();
+  out.push(current.indices.map((rank,pos)=>String(ranked[pos][rank].digit)).join(''));
+  for(let pos=0;pos<digits;pos++){
+   if(current.indices[pos]>=9)continue;
+   const next=current.indices.slice();next[pos]++;
+   const key=next.join(',');
+   if(seen.has(key))continue;
+   seen.add(key);frontier.push({indices:next,score:score(next)});
+  }
+ }
+ return [...new Set(out)];
+}
 function trisBestFromHistory(history,windowSize=30){
- const weights=trisWeightsFromHistory(history,windowSize);
- return weights.map(row=>String(row.reduce((best,w,d)=>w>row[best]?d:best,0))).join('');
+ return trisCandidatesFromHistory(history,1,5,windowSize)[0]||'00000';
 }
 function backtestTris(values){
  const rows=values.map(v=>String(v).replace(/\D/g,'')).filter(v=>v.length===5);
- const windows=[7,15,30,60];
- // Las cuatro ventanas se comparan sobre exactamente los mismos resultados objetivo.
+ const windows=[7,15,30,60],ticketCount=2;
+ // Cada ventana produce dos combinaciones y se evalúa contra los mismos resultados objetivo.
  if(rows.length<61)return `<div class="position-panel"><h3>Backtesting TRIS</h3><p class="muted">Se necesitan al menos 61 resultados válidos para comparar justamente las cuatro ventanas; hay ${rows.length}.</p></div>`;
- const totals=windows.map(windowSize=>({windowSize,tested:0,positionHits:0,exact:0}));
+ const totals=windows.map(windowSize=>({windowSize,tested:0,tickets:0,positionHits:0,directDraws:0,bestPosition:Array(6).fill(0),bestUnordered:Array(6).fill(0)}));
  for(let i=60;i<rows.length;i++){
   const prior=rows.slice(0,i),actual=rows[i];
   totals.forEach(stat=>{
-   const guess=trisBestFromHistory(prior,stat.windowSize);
-   let hits=0;for(let p=0;p<5;p++)if(guess[p]===actual[p])hits++;
-   stat.tested++;stat.positionHits+=hits;if(guess===actual)stat.exact++;
+   const guesses=trisCandidatesFromHistory(prior,ticketCount,5,stat.windowSize);
+   let bestPosition=0,bestUnordered=0,direct=false;
+   guesses.forEach(guess=>{
+    let positional=0;for(let p=0;p<5;p++)if(guess[p]===actual[p])positional++;
+    const remaining=Array(10).fill(0);for(const digit of guess)remaining[Number(digit)]++;
+    let unordered=0;for(const digit of actual){const n=Number(digit);if(remaining[n]>0){unordered++;remaining[n]--}}
+    stat.positionHits+=positional;stat.tickets++;
+    if(guess===actual)direct=true;
+    bestPosition=Math.max(bestPosition,positional);
+    bestUnordered=Math.max(bestUnordered,unordered);
+   });
+   stat.tested++;if(direct)stat.directDraws++;
+   stat.bestPosition[bestPosition]++;stat.bestUnordered[bestUnordered]++;
   });
  }
- const body=totals.map(r=>`<tr><td>${r.windowSize}</td><td>${(r.positionHits/r.tested).toFixed(3)} / 5</td><td>${r.exact}</td><td>${(r.exact/r.tested*100).toFixed(4)}%</td></tr>`).join('');
- return `<div class="position-panel"><h3>Backtesting cronológico · ventanas TRIS</h3><p class="muted">Las cuatro ventanas se prueban contra los mismos resultados y en orden cronológico. Cada predicción usa exclusivamente resultados anteriores del mismo sorteo. El generador y esta prueba comparten la misma función de puntuación: frecuencia posicional con decaimiento temporal y ventana limitada.</p><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th>Historial usado</th><th>Aciertos posicionales promedio</th><th>Directas exactas</th><th>Tasa exacta</th></tr></thead><tbody>${body}</tbody></table></div><p class="muted">Referencia aleatoria: 0.5 aciertos posicionales de 5 en promedio y 0.001% de probabilidad de una directa exacta por jugada. Los resultados históricos no garantizan ventaja futura.</p></div>`;
+ const ge=(arr,n)=>arr.slice(n).reduce((a,b)=>a+b,0);
+ const body=totals.map(r=>`<tr><td>${r.windowSize}</td><td>${(r.positionHits/r.tickets).toFixed(3)} / 5</td><td>${r.directDraws}/${r.tested}</td><td>${ge(r.bestPosition,2)}</td><td>${ge(r.bestPosition,3)}</td><td>${ge(r.bestPosition,4)}</td><td>${r.bestPosition[5]}</td><td>${ge(r.bestUnordered,2)}</td><td>${ge(r.bestUnordered,3)}</td><td>${ge(r.bestUnordered,4)}</td><td>${r.bestUnordered[5]}</td></tr>`).join('');
+ return `<div class="position-panel"><h3>Backtesting cronológico · ventanas TRIS</h3><p class="muted">Se prueban dos combinaciones diferentes por ventana, igual que tu forma habitual de jugar. Cada predicción usa solo resultados anteriores del mismo sorteo. La generación y la prueba comparten la misma puntuación y el mismo método para elegir las dos mejores combinaciones.</p><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th>Ventana</th><th>Promedio posicional por combinación</th><th>Sorteos con directa</th><th>≥2 pos.</th><th>≥3 pos.</th><th>≥4 pos.</th><th>5 pos.</th><th>≥2 sin orden</th><th>≥3 sin orden</th><th>≥4 sin orden</th><th>5 sin orden</th></tr></thead><tbody>${body}</tbody></table></div><p class="muted">Referencia aleatoria: 0.5 aciertos posicionales de 5 por combinación y aproximadamente 0.002% de probabilidad de al menos una directa entre dos combinaciones distintas. Las coincidencias sin orden y parciales son métricas informativas, no premios. El historial no garantiza ventaja futura.</p></div>`;
 }
 
 
@@ -550,12 +581,12 @@ function trisHistoryForDraw(draw){
 }
 function trisPositionWeights(draw,digits){
  const own=trisHistoryForDraw(draw);
- return trisWeightsFromHistory(own,30).slice(0,digits);
+ return trisWeightsFromHistory(own,30).slice(5-digits);
 }
 function numberWeights(gameId,draw,max){const vals=allEntriesFor(gameId,draw).map(e=>String(e.value));const counts=Array(max).fill(1);vals.forEach(v=>v.split(/[ ·,;\s]+/).forEach(token=>{const n=Number(token);if(Number.isInteger(n)&&n>=1&&n<=max)counts[n-1]++}));return counts}
 function generateOne(){
  const mode=$('#mode').value,draw=selectedDraw();
- if(active.id==='tris'){const d=mode==='3 cifras'?3:mode==='4 cifras'?4:5;if(mode==='Pares')return String(Math.floor(Math.random()*100)).padStart(2,'0');const weights=trisPositionWeights(draw,d);return weights.map(row=>String(row.reduce((best,w,digit)=>w>row[best]?digit:best,0))).join('')}
+ if(active.id==='tris'){const d=mode==='3 cifras'?3:mode==='4 cifras'?4:5;if(mode==='Pares')return String(Math.floor(Math.random()*100)).padStart(2,'0');return trisCandidatesFromHistory(trisHistoryForDraw(draw),1,d,30)[0]||'0'.repeat(d)}
  if(active.id==='zodiaco'){const digits=zodiacDigitWeights().map(weights=>String(weightedPick(weights))).join('');const sign=zodiac[weightedPick(zodiacSignWeights())];return `${digits} | ${sign}`;}
  if(active.id==='chispazo'){const weights=numberWeights('chispazo',draw,28),chosen=new Set();while(chosen.size<5){const idx=weightedPick(weights);chosen.add(idx+1)}return [...chosen].sort((a,b)=>a-b).map(n=>String(n).padStart(2,'0')).join(' · ');
  }
@@ -599,6 +630,14 @@ $('#generateBtn').onclick=()=>{
  out=rows.map(row=>row.map(v=>String(v).padStart(2,'0')).join(' · '));
   const unique=new Set(rows.flat());
   coveragePanel=`<section class="position-panel" style="grid-column:1/-1"><h3>Cobertura inteligente · ${escapeHtml(active.name)}</h3><p class="muted">${rows.length} jugadas · ${unique.size} números distintos cubiertos de 56. El algoritmo favorece diversidad entre jugadas y equilibrio descriptivo.</p><p class="muted">La cobertura no aumenta la probabilidad matemática de una combinación individual ni garantiza premios.</p></section>`;
+ }else if(active.id==='tris'){
+  if(mode==='Pares'){
+   const unique=new Set();while(unique.size<n)unique.add(String(Math.floor(Math.random()*100)).padStart(2,'0'));
+   out=[...unique];
+  }else{
+   const digits=mode==='3 cifras'?3:mode==='4 cifras'?4:5;
+   out=trisCandidatesFromHistory(trisHistoryForDraw(draw),n,digits,30);
+  }
  }else{
   out=Array.from({length:n},generateOne);
  }
