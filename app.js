@@ -668,7 +668,8 @@ $('#generateBtn').onclick=()=>{
   $('#generated').innerHTML='<p class="muted">No se pudieron guardar las combinaciones. No se confirmó el guardado; descarga un respaldo y libera espacio antes de intentarlo de nuevo.</p>';
   return;
  }
- $('#generated').innerHTML=coveragePanel+classified+out.map((v,i)=>`<div class="combo">${String(i+1).padStart(2,'0')} · ${escapeHtml(v)}</div>`).join('')+'<p class="muted" style="grid-column:1/-1">Combinaciones guardadas automáticamente en Centro de Aciertos para seguimiento. No son predicciones.</p>';
+ const comboCards=out.map((v,i)=>active.id==='chispazo'?`<div class="combo" style="display:flex;flex-direction:column;align-items:flex-start;gap:8px"><span style="font-size:12px;letter-spacing:1.2px;opacity:.72;font-weight:700">COMBINACIÓN ${String(i+1).padStart(2,'0')}</span><strong style="font-size:1.12em;letter-spacing:1px">${escapeHtml(v)}</strong></div>`:`<div class="combo">${String(i+1).padStart(2,'0')} · ${escapeHtml(v)}</div>`).join('');
+ $('#generated').innerHTML=coveragePanel+classified+comboCards+'<p class="muted" style="grid-column:1/-1">Combinaciones guardadas automáticamente en Centro de Aciertos para seguimiento. No son predicciones.</p>';
 
 };
 function matchCombo(combo,result){
