@@ -230,7 +230,7 @@ function trisHistoryIntegrity(draw){
  let duplicates=0,conflicts=0,resolved=0,unresolved=0;
  for(const dayRows of byDay.values()){
   const values=new Set(dayRows.map(e=>String(e.value)));
-  duplicates+=dayRows.length-new Set(dayRows.map(e=>`${String(e.value)}|${String(e.drawNo||e.sourceId||'')}`)).size;
+  duplicates+=dayRows.length-new Set(dayRows.map(e=>String(e.value))).size;
   if(values.size>1){
    conflicts++;
    const identified=dayRows.filter(e=>(e.drawNo&&String(e.drawNo).trim())||(e.sourceId&&String(e.sourceId).trim()));
