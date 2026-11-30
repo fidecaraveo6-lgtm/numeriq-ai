@@ -1,9 +1,9 @@
-const CACHE = 'numeriq-ai-v2-4-2';
+const CACHE = 'numeriq-ai-v2-4-3';
 const ASSETS = [
   './',
   './index.html',
   './styles.css',
-  './app.js?v=2.4.2',
+  './app.js?v=2.4.3',
   './radar.js?v=1.0.0',
   './manifest.json',
   './icon.svg',
