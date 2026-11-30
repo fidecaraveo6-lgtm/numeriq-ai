@@ -595,7 +595,9 @@ function generateOne(){
 // Motor experimental de diez estrategias para TRIS: pondera frecuencia, recencia y ausencia por posición.
 function trisStrategyRows(draw){
  const entries=trisHistoryForDraw(draw);
- return [7,15,30,60].map(windowSize=>({name:`VENTANA ${windowSize}`,value:trisBestFromHistory(entries,windowSize)}));
+ return [7,15,30,60].flatMap(windowSize=>
+  trisCandidatesFromHistory(entries,2,5,windowSize).map((value,index)=>({name:`VENTANA ${windowSize} · COMBO ${index+1}`,value}))
+ );
 }
 
 // Genera combinaciones de 6 números con cobertura y diversidad entre jugadas.
@@ -649,7 +651,7 @@ $('#generateBtn').onclick=()=>{
  if(active.id==='tris'&&mode==='5 cifras'){
   const rows=trisStrategyRows(draw);
   rows.forEach((r,i)=>tracked.push({id:`${now}-sniper-${i}-${Math.random().toString(36).slice(2,6)}`,gameId:'tris',gameLabel:'TRIS',draw,mode:'5 cifras',value:r.value,createdAt:now,strategy:r.name,recordType:'experiment'}));
-  classified=`<section class="position-panel" style="grid-column:1/-1"><h3>4 ventanas comparadas · Motor TRIS 2.4</h3><p class="muted">Cada combinación usa exclusivamente el historial del sorteo seleccionado y la ventana indicada. Las ventanas se comparan también en el backtesting cronológico.</p><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th>ID</th><th>Estrategia</th><th>R1</th><th>R2</th><th>R3</th><th>R4</th><th>R5</th></tr></thead><tbody>${rows.map((r,i)=>`<tr><td>#${String(i+1).padStart(2,'0')}</td><td>${escapeHtml(r.name)}</td>${r.value.split('').map(d=>`<td style="text-align:center;padding:6px">${d}</td>`).join('')}</tr>`).join('')}</tbody></table></div><p class="muted">Las cuatro combinaciones se guardan en Centro de Aciertos para evaluación posterior.</p></section>`;
+  classified=`<section class="position-panel" style="grid-column:1/-1"><h3>4 ventanas × 2 combinaciones · Motor TRIS 2.4</h3><p class="muted">Cada combinación usa exclusivamente el historial del sorteo seleccionado y la ventana indicada. Las ventanas se comparan también en el backtesting cronológico.</p><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th>ID</th><th>Estrategia</th><th>R1</th><th>R2</th><th>R3</th><th>R4</th><th>R5</th></tr></thead><tbody>${rows.map((r,i)=>`<tr><td>#${String(i+1).padStart(2,'0')}</td><td>${escapeHtml(r.name)}</td>${r.value.split('').map(d=>`<td style="text-align:center;padding:6px">${d}</td>`).join('')}</tr>`).join('')}</tbody></table></div><p class="muted">Las ocho combinaciones experimentales se guardan en Centro de Aciertos para evaluación posterior.</p></section>`;
  }
  if(!persist()){
   tracked=previousTracked;
