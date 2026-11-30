@@ -9,7 +9,7 @@
   const DRAWS = ['Mediodía', 'De las 3', 'Extra', 'De las 7', 'Clásico'];
   const STRATEGIES = [
     { id: 'mirror', name: 'Mirror Inversion Sur', note: 'Espejo 9−d del último resultado, contrastado con frecuencia posicional.' },
-    { id: 'fibo', name: '24–48H Fibo Breakout', note: 'Pondera más los resultados recientes con pesos Fibonacci.' },
+    { id: 'fibo', name: '24–48H Fibo Breakout', note: 'Pondera los últimos 10 resultados con pesos Fibonacci, dando más peso al más reciente.' },
     { id: 'mature', name: 'Mature Gass Zone', note: 'Busca dígitos con intervalos largos desde su última aparición.' },
     { id: 'due', name: 'Positional Due Press', note: 'Combina frecuencia histórica y atraso por posición.' },
     { id: 'golden', name: 'Golden Residue Cover', note: 'Combina frecuencias posicionales con residuos módulo 9.' }
@@ -43,10 +43,10 @@
         lastGap[p][d]=Math.min(lastGap[p][d],age);
       }
     });
-    const fiboWeights=[1,1,2,3,5,8,13,21,34,55];
+    const fiboWeights=[1,1,2,3,5,8,13,21,34,55]; // Ascendente: el resultado más reciente recibe 55.
     const fibo=Array.from({length:digits},()=>Array(10).fill(0));
     history.slice(-10).forEach((value,i,arr)=>{
-      const weight=fiboWeights[arr.length-1-i] || 1;
+      const weight=fiboWeights[i] || 1;
       for(let p=0;p<digits;p++) fibo[p][Number(value[value.length-digits+p])] += weight;
     });
     const residueCounts=Array(9).fill(0);
