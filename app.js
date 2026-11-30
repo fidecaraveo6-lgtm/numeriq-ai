@@ -322,32 +322,37 @@ function renderCombos(){
  const generated=tracked.filter(c=>c.recordType==='generated'||(!c.recordType&&!c.strategy));
  const experiments=tracked.filter(c=>c.recordType==='experiment'||(!c.recordType&&!!c.strategy));
  const played=generated.filter(c=>c.played===true);
+ const hasAnyMatch=hit=>!!hit&&(Number(hit.matches)>0||Number(hit.unorderedMatches)>0);
  const exact=tracked.filter(c=>c.hit?.exact).length;
- const partial=tracked.filter(c=>c.hit&&!c.hit.exact&&Number(c.hit.matches)>0).length;
- const evaluated=tracked.filter(c=>!!c.hit).length;
- const noMatches=tracked.filter(c=>c.hit&&!c.hit.exact&&Number(c.hit.matches)===0).length;
- const pending=tracked.length-evaluated;
+ const positionalPartial=tracked.filter(c=>c.hit&&!c.hit.exact&&Number(c.hit.matches)>0).length;
+ const unorderedPartial=tracked.filter(c=>c.hit&&!c.hit.exact&&Number(c.hit.unorderedMatches)>0).length;
+ const noMatches=tracked.filter(c=>c.hit&&!c.hit.exact&&!hasAnyMatch(c.hit)).length;
+ const pending=tracked.filter(c=>!c.hit).length;
  const playedByDraw={};
  played.filter(c=>c.gameId==='tris').forEach(c=>{const d=c.draw||'Sin sorteo';playedByDraw[d]=(playedByDraw[d]||0)+1});
  const playedRows=Object.entries(playedByDraw).map(([draw,count])=>`<tr><td>${escapeHtml(draw)}</td><td>${count}</td></tr>`).join('');
  const grouped={};
  experiments.forEach(c=>{
-  const k=c.strategy||'Sin etiqueta';grouped[k]??={total:0,exact:0,partial:0,noMatches:0,pending:0};
+  const k=c.strategy||'Sin etiqueta';grouped[k]??={total:0,exact:0,positional:0,unordered:0,noMatches:0,pending:0};
   grouped[k].total++;
   if(!c.hit)grouped[k].pending++;
   else if(c.hit.exact)grouped[k].exact++;
-  else if(Number(c.hit.matches)>0)grouped[k].partial++;
-  else grouped[k].noMatches++;
+  else{
+   if(Number(c.hit.matches)>0)grouped[k].positional++;
+   if(Number(c.hit.unorderedMatches)>0)grouped[k].unordered++;
+   if(!hasAnyMatch(c.hit))grouped[k].noMatches++;
+  }
  });
- const strategyRows=Object.entries(grouped).map(([name,v])=>`<tr><td>${escapeHtml(name)}</td><td>${v.total}</td><td>${v.exact}</td><td>${v.partial}</td><td>${v.noMatches}</td><td>${v.pending}</td></tr>`).join('');
- const summary=`<section class="position-panel"><h3>Auditoría de combinaciones</h3><p class="muted">Las combinaciones se evalúan contra el primer resultado oficial posterior del mismo juego y sorteo. Marca únicamente las que realmente jugaste.</p><div class="freq-grid"><div class="freq-card"><b>Combinaciones generadas</b><p>${generated.length}</p></div><div class="freq-card"><b>Marcadas como jugadas</b><p>${played.length}</p></div><div class="freq-card"><b>Pruebas de estrategia</b><p>${experiments.length}</p></div><div class="freq-card"><b>Coincidencias exactas</b><p>${exact}</p></div><div class="freq-card"><b>Coincidencias parciales</b><p>${partial}</p></div><div class="freq-card"><b>Evaluadas sin coincidencias</b><p>${noMatches}</p></div><div class="freq-card"><b>Pendientes de resultado</b><p>${pending}</p></div></div>${playedRows?`<h4>Tus jugadas marcadas por sorteo TRIS</h4><table style="width:100%;border-collapse:collapse"><thead><tr><th>Sorteo</th><th>Jugadas</th></tr></thead><tbody>${playedRows}</tbody></table>`:''}${strategyRows?`<h4>Rendimiento por estrategia experimental</h4><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th>Estrategia</th><th>Combinaciones</th><th>Exactas</th><th>Parciales</th><th>Sin coincidencias</th><th>Pendientes</th></tr></thead><tbody>${strategyRows}</tbody></table></div>`:''}<p class="muted">Las coincidencias parciales son métricas de comparación y no se contabilizan como premios. Una combinación pendiente todavía no es un fallo: espera un resultado oficial posterior.</p></section>`;
+ const strategyRows=Object.entries(grouped).map(([name,v])=>`<tr><td>${escapeHtml(name)}</td><td>${v.total}</td><td>${v.exact}</td><td>${v.positional}</td><td>${v.unordered}</td><td>${v.noMatches}</td><td>${v.pending}</td></tr>`).join('');
+ const summary=`<section class="position-panel"><h3>Auditoría de combinaciones</h3><p class="muted">Cada combinación se evalúa contra el primer resultado oficial posterior del mismo juego y sorteo. Marca únicamente las combinaciones que realmente jugaste.</p><div class="freq-grid"><div class="freq-card"><b>Combinaciones generadas</b><p>${generated.length}</p></div><div class="freq-card"><b>Marcadas como jugadas</b><p>${played.length}</p></div><div class="freq-card"><b>Pruebas de estrategia</b><p>${experiments.length}</p></div><div class="freq-card"><b>Coincidencias exactas</b><p>${exact}</p></div><div class="freq-card"><b>Aciertos en posición</b><p>${positionalPartial}</p></div><div class="freq-card"><b>Dígitos coincidentes sin orden</b><p>${unorderedPartial}</p></div><div class="freq-card"><b>Evaluadas sin coincidencias</b><p>${noMatches}</p></div><div class="freq-card"><b>Pendientes de resultado</b><p>${pending}</p></div></div>${playedRows?`<h4>Tus jugadas marcadas por sorteo TRIS</h4><table style="width:100%;border-collapse:collapse"><thead><tr><th>Sorteo</th><th>Jugadas</th></tr></thead><tbody>${playedRows}</tbody></table>`:''}${strategyRows?`<h4>Rendimiento por estrategia experimental</h4><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th>Estrategia</th><th>Combinaciones</th><th>Exactas</th><th>Posición</th><th>Sin orden</th><th>Sin coincidencias</th><th>Pendientes</th></tr></thead><tbody>${strategyRows}</tbody></table></div>`:''}<p class="muted">En TRIS se muestran por separado la coincidencia posicional y los dígitos presentes sin importar el orden. Las coincidencias parciales son métricas informativas y no se contabilizan como premios. Una combinación pendiente todavía no es un fallo.</p></section>`;
  box.innerHTML=summary+tracked.slice(-50).reverse().map(c=>{
   const hit=c.hit||null;
   const isExperiment=c.recordType==='experiment'||(!c.recordType&&!!c.strategy);
   const isGenerated=c.recordType==='generated'||(!c.recordType&&!c.strategy);
-  const status=!hit?'<b>En seguimiento</b>':hit.exact?'<b>Coincidencia exacta</b>':Number(hit.matches)>0?'<b>Coincidencia parcial (sin premio)</b>':'<b>Evaluada · Sin coincidencias</b>';
+  const status=!hit?'<b>En seguimiento</b>':hit.exact?'<b>Coincidencia exacta</b>':hasAnyMatch(hit)?'<b>Coincidencia parcial (sin premio)</b>':'<b>Evaluada · Sin coincidencias</b>';
+  const detail=hit?(c.gameId==='tris'?`${Number(hit.matches)||0} posición(es) · ${Number(hit.unorderedMatches)||0} dígito(s) sin orden · ${escapeHtml(hit.date||'')} · Resultado ${escapeHtml(hit.result||'')}`:`${hit.matches} ${escapeHtml(hit.kind||'coincidencias')} · ${escapeHtml(hit.date||'')} · Resultado ${escapeHtml(hit.result||'')}`):'';
   const marker=isGenerated?`<label style="display:inline-flex;align-items:center;gap:6px;margin-top:6px;font-size:12px"><input type="checkbox" data-played-id="${escapeHtml(c.id)}" ${c.played===true?'checked':''}> La jugué</label>`:'<small>Prueba experimental; no cuenta como jugada</small>';
-  return `<article class="track-row"><div><b>${escapeHtml(c.gameLabel)}${c.draw?` · ${escapeHtml(c.draw)}`:''}${c.strategy?` · ${escapeHtml(c.strategy)}`:''}${isExperiment?' · PRUEBA EXPERIMENTAL':' · COMBINACIÓN GENERADA'}</b><div class="track-value">${escapeHtml(c.value)}</div><small>${new Date(c.createdAt).toLocaleString('es-MX')}</small><br>${marker}</div><div class="track-status">${status}${hit?`<small>${hit.matches} ${escapeHtml(hit.kind||'coincidencias')} · ${escapeHtml(hit.date||'')} · Resultado ${escapeHtml(hit.result||'')}</small>`:''}</div></article>`;
+  return `<article class="track-row"><div><b>${escapeHtml(c.gameLabel)}${c.draw?` · ${escapeHtml(c.draw)}`:''}${c.strategy?` · ${escapeHtml(c.strategy)}`:''}${isExperiment?' · PRUEBA EXPERIMENTAL':' · COMBINACIÓN GENERADA'}</b><div class="track-value">${escapeHtml(c.value)}</div><small>${new Date(c.createdAt).toLocaleString('es-MX')}</small><br>${marker}</div><div class="track-status">${status}${hit?`<small>${detail}</small>`:''}</div></article>`;
  }).join('');
  box.querySelectorAll('input[data-played-id]').forEach(input=>input.addEventListener('change',()=>{
   const combo=tracked.find(c=>c.id===input.dataset.playedId);if(!combo)return;
@@ -562,7 +567,12 @@ function matchCombo(combo,result){
   const digits=combo.mode==='3 cifras'?3:combo.mode==='4 cifras'?4:combo.mode==='Pares'?2:5;
   const a=String(combo.value).replace(/\D/g,'').slice(-digits),b=String(result).replace(/\D/g,'').slice(-digits);
   let positional=0;for(let i=0;i<Math.min(a.length,b.length);i++)if(a[i]===b[i])positional++;
-  return {exact:a.length===digits&&b.length===digits&&a===b,matches:positional,kind:'posiciones coincidentes'};
+  // Comparación sin orden usando frecuencias: los dígitos repetidos cuentan solo
+  // tantas veces como aparecen en ambos números, nunca como un conjunto simple.
+  const remaining=Array(10).fill(0);
+  for(const digit of a)remaining[Number(digit)]++;
+  let unordered=0;for(const digit of b){const n=Number(digit);if(remaining[n]>0){unordered++;remaining[n]--}}
+  return {exact:a.length===digits&&b.length===digits&&a===b,matches:positional,unorderedMatches:unordered,kind:'posiciones coincidentes'};
  }
  const a=String(combo.value).split(/[ ·,;\s]+/).filter(Boolean),b=String(result).split(/[ ·,;\s]+/).filter(Boolean);
  const au=[...new Set(a)],bu=[...new Set(b)],matches=au.filter(n=>bu.includes(n)).length;
