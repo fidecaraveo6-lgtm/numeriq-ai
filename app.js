@@ -331,6 +331,9 @@ function renderCombos(){
  const playedByDraw={};
  played.filter(c=>c.gameId==='tris').forEach(c=>{const d=c.draw||'Sin sorteo';playedByDraw[d]=(playedByDraw[d]||0)+1});
  const playedRows=Object.entries(playedByDraw).map(([draw,count])=>`<tr><td>${escapeHtml(draw)}</td><td>${count}</td></tr>`).join('');
+ const playedByDayDraw={};
+ played.filter(c=>c.gameId==='tris').forEach(c=>{const key=`${localDayKey(new Date(c.createdAt))}|${c.draw||'Sin sorteo'}`;playedByDayDraw[key]=(playedByDayDraw[key]||0)+1});
+ const playedDayRows=Object.entries(playedByDayDraw).sort((a,b)=>a[0].localeCompare(b[0])).map(([key,count])=>{const [day,draw]=key.split('|');return `<tr><td>${escapeHtml(day)}</td><td>${escapeHtml(draw)}</td><td>${count}</td></tr>`}).join('');
  const grouped={};
  experiments.forEach(c=>{
   const k=c.strategy||'Sin etiqueta';grouped[k]??={total:0,exact:0,positional:0,unordered:0,noMatches:0,pending:0};
@@ -344,7 +347,7 @@ function renderCombos(){
   }
  });
  const strategyRows=Object.entries(grouped).map(([name,v])=>`<tr><td>${escapeHtml(name)}</td><td>${v.total}</td><td>${v.exact}</td><td>${v.positional}</td><td>${v.unordered}</td><td>${v.noMatches}</td><td>${v.pending}</td></tr>`).join('');
- const summary=`<section class="position-panel"><h3>Auditoría de combinaciones</h3><p class="muted">Cada combinación se evalúa contra el primer resultado oficial posterior del mismo juego y sorteo. Marca únicamente las combinaciones que realmente jugaste.</p><div class="freq-grid"><div class="freq-card"><b>Combinaciones generadas</b><p>${generated.length}</p></div><div class="freq-card"><b>Marcadas como jugadas</b><p>${played.length}</p></div><div class="freq-card"><b>Pruebas de estrategia</b><p>${experiments.length}</p></div><div class="freq-card"><b>Coincidencias exactas</b><p>${exact}</p></div><div class="freq-card"><b>Aciertos en posición</b><p>${positionalPartial}</p></div><div class="freq-card"><b>Dígitos coincidentes sin orden</b><p>${unorderedPartial}</p></div><div class="freq-card"><b>Evaluadas sin coincidencias</b><p>${noMatches}</p></div><div class="freq-card"><b>Pendientes de resultado</b><p>${pending}</p></div></div>${playedRows?`<h4>Tus jugadas marcadas por sorteo TRIS</h4><table style="width:100%;border-collapse:collapse"><thead><tr><th>Sorteo</th><th>Jugadas</th></tr></thead><tbody>${playedRows}</tbody></table>`:''}${strategyRows?`<h4>Rendimiento por estrategia experimental</h4><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th>Estrategia</th><th>Combinaciones</th><th>Exactas</th><th>Posición</th><th>Sin orden</th><th>Sin coincidencias</th><th>Pendientes</th></tr></thead><tbody>${strategyRows}</tbody></table></div>`:''}<p class="muted">En TRIS se muestran por separado la coincidencia posicional y los dígitos presentes sin importar el orden. Las coincidencias parciales son métricas informativas y no se contabilizan como premios. Una combinación pendiente todavía no es un fallo.</p></section>`;
+ const summary=`<section class="position-panel"><h3>Auditoría de combinaciones</h3><p class="muted">Cada combinación se evalúa contra el primer resultado oficial posterior del mismo juego y sorteo. Marca únicamente las combinaciones que realmente jugaste.</p><div class="freq-grid"><div class="freq-card"><b>Combinaciones generadas</b><p>${generated.length}</p></div><div class="freq-card"><b>Marcadas como jugadas</b><p>${played.length}</p></div><div class="freq-card"><b>Pruebas de estrategia</b><p>${experiments.length}</p></div><div class="freq-card"><b>Coincidencias exactas</b><p>${exact}</p></div><div class="freq-card"><b>Aciertos en posición</b><p>${positionalPartial}</p></div><div class="freq-card"><b>Dígitos coincidentes sin orden</b><p>${unorderedPartial}</p></div><div class="freq-card"><b>Evaluadas sin coincidencias</b><p>${noMatches}</p></div><div class="freq-card"><b>Pendientes de resultado</b><p>${pending}</p></div></div>${playedRows?`<h4>Tus jugadas marcadas por sorteo y fecha TRIS</h4><table style="width:100%;border-collapse:collapse"><thead><tr><th>Fecha local</th><th>Sorteo</th><th>Jugadas</th></tr></thead><tbody>${playedDayRows}</tbody></table>`:''}${strategyRows?`<h4>Rendimiento por estrategia experimental</h4><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th>Estrategia</th><th>Combinaciones</th><th>Exactas</th><th>Posición</th><th>Sin orden</th><th>Sin coincidencias</th><th>Pendientes</th></tr></thead><tbody>${strategyRows}</tbody></table></div>`:''}<p id="playedLimitNote" class="muted">Marca como máximo dos combinaciones por sorteo y fecha local, según las jugadas que realmente realizaste. En TRIS se muestran por separado la coincidencia posicional y los dígitos presentes sin importar el orden. Las coincidencias parciales son métricas informativas y no se contabilizan como premios. Una combinación pendiente todavía no es un fallo.</p></section>`;
  box.innerHTML=summary+tracked.slice(-50).reverse().map(c=>{
   const hit=c.hit||null;
   const isExperiment=c.recordType==='experiment'||(!c.recordType&&!!c.strategy);
@@ -356,6 +359,16 @@ function renderCombos(){
  }).join('');
  box.querySelectorAll('input[data-played-id]').forEach(input=>input.addEventListener('change',()=>{
   const combo=tracked.find(c=>c.id===input.dataset.playedId);if(!combo)return;
+  if(input.checked&&combo.gameId==='tris'){
+   const day=localDayKey(new Date(combo.createdAt));
+   const alreadyMarked=tracked.filter(other=>other.id!==combo.id&&other.gameId==='tris'&&other.draw===combo.draw&&other.played===true&&localDayKey(new Date(other.createdAt))===day).length;
+   if(alreadyMarked>=2){
+    input.checked=false;
+    const note=box.querySelector('#playedLimitNote');
+    if(note)note.textContent=`Ya marcaste dos combinaciones para TRIS · ${combo.draw} del ${day}. Desmarca una antes de elegir otra.`;
+    return;
+   }
+  }
   const previous=combo.played===true;combo.played=input.checked;
   if(!persist()){combo.played=previous;renderCombos()}
  }));
