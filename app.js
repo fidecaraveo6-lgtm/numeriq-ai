@@ -222,7 +222,35 @@ function allEntriesFor(gameId,draw=''){
   !['tris','chispazo'].includes(gameId)||
   (draw==='__legacy__'?!r.draw:r.draw===draw)
  ));
- return matching.flatMap(r=>Array.isArray(r.entries)?r.entries:(r.values||[]).map(value=>({value,date:r.date||''}))).filter(e=>e&&e.value!==undefined);
+ const entries=matching.flatMap(r=>Array.isArray(r.entries)?r.entries:(r.values||[]).map(value=>({value,date:r.date||''}))).filter(e=>e&&e.value!==undefined);
+ if(gameId!=='tris'||!draw||draw==='__legacy__')return entries;
+ // El CSV histórico puede repetir fechas o contradecir filas más recientes
+ // que sí conservan el número/ID del sorteo. Para análisis TRIS, por fecha,
+ // prevalecen las filas identificadas; los registros originales no se borran.
+ const byDay=new Map(),undated=[];
+ entries.forEach((entry,index)=>{
+  const day=entryDayKey(entry.date);
+  if(!day){undated.push({...entry,_sourceIndex:index});return}
+  if(!byDay.has(day))byDay.set(day,[]);
+  byDay.get(day).push({...entry,_sourceIndex:index});
+ });
+ const canonical=[];
+ for(const dayEntries of byDay.values()){
+  const identified=dayEntries.filter(e=>
+   (e.drawNo!==undefined&&e.drawNo!==null&&String(e.drawNo).trim()!=='')||
+   (e.sourceId!==undefined&&e.sourceId!==null&&String(e.sourceId).trim()!=='')
+  );
+  const preferred=identified.length?identified:dayEntries;
+  const seen=new Set();
+  preferred.forEach(entry=>{
+   const identity=`${String(entry.drawNo||entry.sourceId||'')}|${String(entry.value)}`;
+   if(seen.has(identity))return;
+   seen.add(identity);
+   const clean={...entry};delete clean._sourceIndex;canonical.push(clean);
+  });
+ }
+ undated.forEach(entry=>{delete entry._sourceIndex;canonical.push(entry)});
+ return canonical;
 }
 async function syncOfficialTris(){
  const btn=$('#syncTrisBtn'),status=$('#syncStatus');
