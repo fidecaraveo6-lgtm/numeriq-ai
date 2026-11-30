@@ -319,14 +319,29 @@ function renderHistory(){const total=records.reduce((a,r)=>a+(r.values?.length||
 function renderCombos(){
  const box=$('#trackedCombos');if(!box)return;
  if(!tracked.length){box.innerHTML='<p class="muted">Las combinaciones que generes aparecerán aquí para darles seguimiento.</p>';return}
+ // Una coincidencia parcial requiere al menos un acierto medible.
+ // Un resultado evaluado con cero coincidencias no debe confundirse con pendiente.
  const exact=tracked.filter(c=>c.hit?.exact).length;
- const partial=tracked.filter(c=>c.hit&&!c.hit.exact).length;
- const pending=tracked.length-exact-partial;
+ const partial=tracked.filter(c=>c.hit&&!c.hit.exact&&Number(c.hit.matches)>0).length;
+ const evaluated=tracked.filter(c=>!!c.hit).length;
+ const noMatches=tracked.filter(c=>c.hit&&!c.hit.exact&&Number(c.hit.matches)===0).length;
+ const pending=tracked.length-evaluated;
  const grouped={};
- tracked.filter(c=>c.strategy).forEach(c=>{const k=c.strategy;grouped[k]??={total:0,exact:0,partial:0};grouped[k].total++;if(c.hit?.exact)grouped[k].exact++;else if(c.hit)grouped[k].partial++});
- const strategyRows=Object.entries(grouped).map(([name,v])=>`<tr><td>${escapeHtml(name)}</td><td>${v.total}</td><td>${v.exact}</td><td>${v.partial}</td></tr>`).join('');
- const summary=`<section class="position-panel"><h3>Auditoría de combinaciones</h3><p class="muted">Seguimiento de jugadas guardadas y resultados posteriores disponibles en el historial.</p><div class="freq-grid"><div class="freq-card"><b>Jugadas registradas</b><p>${tracked.length}</p></div><div class="freq-card"><b>Coincidencias exactas</b><p>${exact}</p></div><div class="freq-card"><b>Coincidencias parciales</b><p>${partial}</p></div><div class="freq-card"><b>Pendientes de resultado</b><p>${pending}</p></div></div>${strategyRows?`<h4>Rendimiento por estrategia TRIS</h4><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th>Estrategia</th><th>Jugadas</th><th>Exactas</th><th>Parciales</th></tr></thead><tbody>${strategyRows}</tbody></table></div>`:''}<p class="muted">Importante: una jugada pendiente todavía no es un fallo. Se evalúa cuando se carga un resultado oficial posterior del mismo juego y sorteo. Las coincidencias parciales son métricas de comparación y no se contabilizan como premios.</p></section>`;
-box.innerHTML=summary+tracked.slice(-30).reverse().map(c=>{const hit=c.hit||null;return `<article class="track-row"><div><b>${escapeHtml(c.gameLabel)}${c.draw?` · ${escapeHtml(c.draw)}`:''}${c.strategy?` · ${escapeHtml(c.strategy)}`:''}</b><div class="track-value">${escapeHtml(c.value)}</div><small>${new Date(c.createdAt).toLocaleString('es-MX')}</small></div><div class="track-status">${hit?`<b>${hit.exact?'Coincidencia exacta':'Coincidencia parcial (sin premio)'}</b><small>${hit.matches} ${escapeHtml(hit.kind||'coincidencias')} · ${escapeHtml(hit.date||'')} · Resultado ${escapeHtml(hit.result||'')}</small>`:'<small>En seguimiento</small>'}</div></article>`}).join('');
+ tracked.filter(c=>c.strategy).forEach(c=>{
+  const k=c.strategy;grouped[k]??={total:0,exact:0,partial:0,noMatches:0,pending:0};
+  grouped[k].total++;
+  if(!c.hit)grouped[k].pending++;
+  else if(c.hit.exact)grouped[k].exact++;
+  else if(Number(c.hit.matches)>0)grouped[k].partial++;
+  else grouped[k].noMatches++;
+ });
+ const strategyRows=Object.entries(grouped).map(([name,v])=>`<tr><td>${escapeHtml(name)}</td><td>${v.total}</td><td>${v.exact}</td><td>${v.partial}</td><td>${v.noMatches}</td><td>${v.pending}</td></tr>`).join('');
+ const summary=`<section class="position-panel"><h3>Auditoría de combinaciones</h3><p class="muted">Cada jugada se evalúa contra el primer resultado oficial posterior del mismo juego y sorteo.</p><div class="freq-grid"><div class="freq-card"><b>Jugadas registradas</b><p>${tracked.length}</p></div><div class="freq-card"><b>Coincidencias exactas</b><p>${exact}</p></div><div class="freq-card"><b>Coincidencias parciales</b><p>${partial}</p></div><div class="freq-card"><b>Evaluadas sin coincidencias</b><p>${noMatches}</p></div><div class="freq-card"><b>Pendientes de resultado</b><p>${pending}</p></div></div>${strategyRows?`<h4>Rendimiento por estrategia TRIS</h4><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th>Estrategia</th><th>Jugadas</th><th>Exactas</th><th>Parciales</th><th>Sin coincidencias</th><th>Pendientes</th></tr></thead><tbody>${strategyRows}</tbody></table></div>`:''}<p class="muted">Las coincidencias parciales son métricas de comparación y no se contabilizan como premios. Una jugada pendiente todavía no es un fallo: espera un resultado oficial posterior.</p></section>`;
+ box.innerHTML=summary+tracked.slice(-30).reverse().map(c=>{
+  const hit=c.hit||null;
+  const status=!hit?'<b>En seguimiento</b>':hit.exact?'<b>Coincidencia exacta</b>':Number(hit.matches)>0?'<b>Coincidencia parcial (sin premio)</b>':'<b>Evaluada · Sin coincidencias</b>';
+  return `<article class="track-row"><div><b>${escapeHtml(c.gameLabel)}${c.draw?` · ${escapeHtml(c.draw)}`:''}${c.strategy?` · ${escapeHtml(c.strategy)}`:''}</b><div class="track-value">${escapeHtml(c.value)}</div><small>${new Date(c.createdAt).toLocaleString('es-MX')}</small></div><div class="track-status">${status}${hit?`<small>${hit.matches} ${escapeHtml(hit.kind||'coincidencias')} · ${escapeHtml(hit.date||'')} · Resultado ${escapeHtml(hit.result||'')}</small>`:''}</div></article>`;
+ }).join('');
 }
 function renderAll(){
  renderHistory();
