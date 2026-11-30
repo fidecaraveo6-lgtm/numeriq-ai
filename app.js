@@ -100,7 +100,15 @@ async function restoreBackup(file){
  if(status)status.textContent='Respaldo guardado correctamente. Preparando la pantalla…';
  await new Promise(resolve=>setTimeout(resolve,80));
  try{
-  renderAll();
+  // Actualizar cada bloque por separado para que el navegador móvil pueda pintar
+  // el avance entre tareas y no quede congelado en un renderAll monolítico.
+  renderHistory();
+  await new Promise(resolve=>setTimeout(resolve,40));
+  renderLatestResults();
+  await new Promise(resolve=>setTimeout(resolve,40));
+  renderCombos();
+  await new Promise(resolve=>setTimeout(resolve,40));
+  if(active&&!$('#statsPane').hidden)updateStatsPanel();
   if(status)status.textContent='Restauración completada: '+records.length+' grupos de historial y '+tracked.length+' combinaciones. Los datos anteriores se combinaron sin borrarlos.';
  }catch(err){
   if(status)status.textContent='Los datos quedaron guardados, pero la pantalla no terminó de actualizarse. Recarga la página para verlos: '+err.message;
