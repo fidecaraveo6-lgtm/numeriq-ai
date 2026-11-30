@@ -57,13 +57,41 @@ function exportBackup(){
 document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
  const status=$('#importStatus');if(status)status.textContent='Copia de seguridad descargada. Guárdala fuera del teléfono para proteger tus datos.';
 }
+function parseBackupFileInWorker(file){
+ return new Promise((resolve,reject)=>{
+  if(typeof Worker==='undefined'||typeof Blob==='undefined'||!URL.createObjectURL){
+   reject(new Error('Este navegador no permite procesar el respaldo en segundo plano. No se modificó ningún dato.'));
+   return;
+  }
+  const workerSource=`
+   self.onmessage=event=>{
+    try{
+     const payload=JSON.parse(event.data);
+     if(!payload||payload.app!=='NUMERIQ AI'||!Array.isArray(payload.records)||!Array.isArray(payload.tracked))throw new Error('El archivo no es una copia de seguridad válida de NUMERIQ AI.');
+     if(!payload.records.length)throw new Error('El respaldo no contiene historiales para restaurar.');
+     self.postMessage({ok:true,payload});
+    }catch(error){self.postMessage({ok:false,error:error&&error.message?error.message:'No se pudo leer el JSON.'})}
+   };
+  `;
+  const workerUrl=URL.createObjectURL(new Blob([workerSource],{type:'text/javascript'}));
+  let worker,finished=false;
+  const cleanup=()=>{if(finished)return;finished=true;if(worker)worker.terminate();URL.revokeObjectURL(workerUrl)};
+  try{worker=new Worker(workerUrl)}catch(error){cleanup();reject(new Error('No se pudo iniciar el lector seguro del respaldo: '+error.message));return}
+  worker.onmessage=event=>{
+   const result=event.data||{};cleanup();
+   if(result.ok)resolve(result.payload);else reject(new Error(result.error||'No se pudo validar el respaldo.'));
+  };
+  worker.onerror=event=>{cleanup();reject(new Error('Falló el procesamiento del respaldo en segundo plano. No se modificó ningún dato.'))};
+  file.text().then(text=>worker.postMessage(text)).catch(error=>{cleanup();reject(new Error('No se pudo leer el archivo: '+error.message))});
+ });
+}
 async function restoreBackup(file){
  const status=$('#importStatus');
  const oldRecords=records,oldTracked=tracked;
  const previousRecords=localStorage.getItem(key),previousCombos=localStorage.getItem(comboKey);
  if(status)status.textContent='Leyendo el respaldo… No cierres esta página.';
  await new Promise(resolve=>setTimeout(resolve,80));
- const payload=JSON.parse(await file.text());
+ const payload=await parseBackupFileInWorker(file);
  if(!payload||payload.app!=='NUMERIQ AI'||!Array.isArray(payload.records)||!Array.isArray(payload.tracked))throw Error('El archivo no es una copia de seguridad válida de NUMERIQ AI.');
  if(!payload.records.length)throw Error('El respaldo no contiene historiales para restaurar.');
  if(status)status.textContent='Combinando historiales y combinaciones sin borrar los datos actuales…';
