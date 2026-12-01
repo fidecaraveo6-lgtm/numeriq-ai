@@ -644,10 +644,44 @@ function generateOne(){
 }
 // Motor experimental de diez estrategias para TRIS: pondera frecuencia, recencia y ausencia por posición.
 function trisStrategyRows(draw){
+ // Las diez estrategias originales se restauran, pero usan SOLO el historial
+ // cronológico del sorteo elegido. No se incorporan resultados de Mediodía
+ // ni de ningún otro horario al generar estrategias para Clásico.
  const entries=trisHistoryForDraw(draw);
- return [7,15,30,60].flatMap(windowSize=>
-  trisCandidatesFromHistory(entries,2,5,windowSize).map((value,index)=>({name:`VENTANA ${windowSize} · COMBO ${index+1}`,value}))
- );
+ const matrix=Array.from({length:5},()=>Array(10).fill(0));
+ entries.forEach((value,idx)=>value.split('').forEach((digit,pos)=>{
+  matrix[pos][Number(digit)]+=Math.pow(.985,entries.length-1-idx);
+ }));
+ const lastSeen=Array.from({length:5},()=>Array(10).fill(entries.length+1));
+ entries.forEach((value,idx)=>value.split('').forEach((digit,pos)=>{
+  lastSeen[pos][Number(digit)]=entries.length-idx;
+ }));
+ const strategies=[
+  ['E-FALTANTE',(pos,digit)=>1+lastSeen[pos][digit]*.20],
+  ['A-ATRASADO',(pos,digit)=>1+Math.min(lastSeen[pos][digit],35)*.28],
+  ['C-CALIENTE',(pos,digit)=>1+matrix[pos][digit]*.85],
+  ['F-FRÍO',(pos,digit)=>1+1/(1+matrix[pos][digit])*8],
+  ['M-COMÚN',(pos,digit)=>1+matrix[pos][digit]*.55+Math.min(lastSeen[pos][digit],15)*.05],
+  ['H1-EAC',(pos,digit)=>1+matrix[pos][digit]*.35+lastSeen[pos][digit]*.10],
+  ['H2-ACP',(pos,digit)=>1+matrix[pos][digit]*.25+(digit===Number(String((pos+draw.length)%10))?1.5:0)],
+  ['H3-ESCALERA',(pos,digit)=>1+matrix[pos][digit]*.25+((digit+pos)%3===0?2:0)],
+  ['SNIPER ATRASADO',(pos,digit)=>1+Math.min(lastSeen[pos][digit],25)*.18+1/(1+matrix[pos][digit])*4],
+  ['SNIPER POOL',(pos,digit)=>1+matrix[pos][digit]*.45+Math.min(lastSeen[pos][digit],20)*.08]
+ ];
+ const used=new Set(),rows=[];
+ for(const [name,weightFn] of strategies){
+  let value='';
+  for(let pos=0;pos<5;pos++){
+   const weights=Array.from({length:10},(_,digit)=>weightFn(pos,digit));
+   value+=String(weightedPick(weights));
+  }
+  for(let attempt=0;used.has(value)&&attempt<20;attempt++){
+   value=Array.from({length:5},(_,pos)=>String(weightedPick(Array.from({length:10},(_,digit)=>weightFn(pos,digit))))).join('');
+  }
+  used.add(value);
+  rows.push({name,value});
+ }
+ return rows;
 }
 
 // Genera combinaciones de 6 números con cobertura y diversidad entre jugadas.
@@ -701,7 +735,7 @@ $('#generateBtn').onclick=()=>{
  if(active.id==='tris'&&mode==='5 cifras'){
   const rows=trisStrategyRows(draw);
   rows.forEach((r,i)=>tracked.push({id:`${now}-sniper-${i}-${Math.random().toString(36).slice(2,6)}`,gameId:'tris',gameLabel:'TRIS',draw,mode:'5 cifras',value:r.value,createdAt:now,strategy:r.name,recordType:'experiment'}));
-  classified=`<section class="position-panel" style="grid-column:1/-1"><h3>4 ventanas × 2 combinaciones · Motor TRIS 2.4</h3><p class="muted">Cada combinación usa exclusivamente el historial del sorteo seleccionado y la ventana indicada. Las ventanas se comparan también en el backtesting cronológico.</p><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th>ID</th><th>Estrategia</th><th>R1</th><th>R2</th><th>R3</th><th>R4</th><th>R5</th></tr></thead><tbody>${rows.map((r,i)=>`<tr><td>#${String(i+1).padStart(2,'0')}</td><td>${escapeHtml(r.name)}</td>${r.value.split('').map(d=>`<td style="text-align:center;padding:6px">${d}</td>`).join('')}</tr>`).join('')}</tbody></table></div><p class="muted">Las ocho combinaciones experimentales se guardan en Centro de Aciertos para evaluación posterior.</p></section>`;
+  classified=`<section class="position-panel" style="grid-column:1/-1"><h3>Rendimiento por estrategia TRIS · 10 estrategias originales</h3><p class="muted">Se restauraron las diez estrategias originales. Cada una usa exclusivamente el historial del sorteo seleccionado; Clásico no toma resultados de Mediodía ni de otros horarios.</p><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th>ID</th><th>Estrategia</th><th>R1</th><th>R2</th><th>R3</th><th>R4</th><th>R5</th></tr></thead><tbody>${rows.map((r,i)=>`<tr><td>#${String(i+1).padStart(2,'0')}</td><td>${escapeHtml(r.name)}</td>${r.value.split('').map(d=>`<td style="text-align:center;padding:6px">${d}</td>`).join('')}</tr>`).join('')}</tbody></table></div><p class="muted">Las diez combinaciones experimentales se guardan en Centro de Aciertos para evaluación posterior.</p></section>`;
  }
  if(!persist()){
   tracked=previousTracked;
