@@ -524,34 +524,65 @@ function trisBestFromHistory(history,windowSize=30){
  return trisCandidatesFromHistory(history,1,5,windowSize)[0]||'00000';
 }
 function backtestTris(values){
- const rows=values.map(v=>String(v).replace(/\D/g,'')).filter(v=>v.length===5);
- const windows=[7,15,30,60],ticketCount=2;
- // Cada ventana produce dos combinaciones y se evalúa contra los mismos resultados objetivo.
- if(rows.length<61)return `<div class="position-panel"><h3>Backtesting TRIS</h3><p class="muted">Se necesitan al menos 61 resultados válidos para comparar justamente las cuatro ventanas; hay ${rows.length}.</p></div>`;
- const totals=windows.map(windowSize=>({windowSize,tested:0,tickets:0,positionHits:0,directDraws:0,bestPosition:Array(6).fill(0),bestUnordered:Array(6).fill(0)}));
+ // Auditoría cronológica individual de las diez estrategias originales.
+ // Cada objetivo se predice solo con los 30 resultados previos del mismo sorteo.
+ const rows=values.map(v=>String(v).replace(/\\D/g,'')).filter(v=>v.length===5);
+ if(rows.length<61)return `<div class="position-panel"><h3>Auditoría individual de estrategias TRIS</h3><p class="muted">Se necesitan al menos 61 resultados válidos; hay ${rows.length}.</p></div>`;
+ const names=['E-FALTANTE','A-ATRASADO','C-CALIENTE','F-FRÍO','M-COMÚN','H1-EAC','H2-ACP','H3-ESCALERA','SNIPER ATRASADO','SNIPER POOL'];
+ const stats=names.map(name=>({name,tested:0,exact:0,positional:0,unordered:0,ge2:0,ge3:0,ge4:0}));
+ const random={tested:0,exact:0,positional:0,unordered:0,ge2:0,ge3:0,ge4:0};
+ const countUnordered=(a,b)=>{
+  const left=Array(10).fill(0);for(const d of a)left[Number(d)]++;
+  let n=0;for(const d of b){const k=Number(d);if(left[k]>0){n++;left[k]--}}
+  return n;
+ };
+ const compare=(stat,guess,actual)=>{
+  let pos=0;for(let p=0;p<5;p++)if(guess[p]===actual[p])pos++;
+  const un=countUnordered(guess,actual);
+  stat.tested++;if(guess===actual)stat.exact++;
+  stat.positional+=pos;stat.unordered+=un;
+  if(pos>=2)stat.ge2++;if(pos>=3)stat.ge3++;if(pos>=4)stat.ge4++;
+ };
+ // Se empieza en 60 para conservar el mismo punto de inicio de la prueba anterior.
  for(let i=60;i<rows.length;i++){
-  const prior=rows.slice(0,i),actual=rows[i];
-  totals.forEach(stat=>{
-   const guesses=trisCandidatesFromHistory(prior,ticketCount,5,stat.windowSize);
-   let bestPosition=0,bestUnordered=0,direct=false;
-   guesses.forEach(guess=>{
-    let positional=0;for(let p=0;p<5;p++)if(guess[p]===actual[p])positional++;
-    const remaining=Array(10).fill(0);for(const digit of guess)remaining[Number(digit)]++;
-    let unordered=0;for(const digit of actual){const n=Number(digit);if(remaining[n]>0){unordered++;remaining[n]--}}
-    stat.positionHits+=positional;stat.tickets++;
-    if(guess===actual)direct=true;
-    bestPosition=Math.max(bestPosition,positional);
-    bestUnordered=Math.max(bestUnordered,unordered);
-   });
-   stat.tested++;if(direct)stat.directDraws++;
-   stat.bestPosition[bestPosition]++;stat.bestUnordered[bestUnordered]++;
+  const history=rows.slice(Math.max(0,i-30),i),actual=rows[i];
+  const matrix=Array.from({length:5},()=>Array(10).fill(0));
+  const lastSeen=Array.from({length:5},()=>Array(10).fill(history.length+1));
+  history.forEach((value,idx)=>value.split('').forEach((digit,pos)=>{
+   matrix[pos][Number(digit)]+=Math.pow(.985,history.length-1-idx);
+   lastSeen[pos][Number(digit)]=history.length-idx;
+  }));
+  const fns=[
+   (p,d)=>1+lastSeen[p][d]*.20,
+   (p,d)=>1+Math.min(lastSeen[p][d],35)*.28,
+   (p,d)=>1+matrix[p][d]*.85,
+   (p,d)=>1+1/(1+matrix[p][d])*8,
+   (p,d)=>1+matrix[p][d]*.55+Math.min(lastSeen[p][d],15)*.05,
+   (p,d)=>1+matrix[p][d]*.35+lastSeen[p][d]*.10,
+   (p,d)=>1+matrix[p][d]*.25+(d===Number(String((p+'Clásico'.length)%10))?1.5:0),
+   (p,d)=>1+matrix[p][d]*.25+((d+p)%3===0?2:0),
+   (p,d)=>1+Math.min(lastSeen[p][d],25)*.18+1/(1+matrix[p][d])*4,
+   (p,d)=>1+matrix[p][d]*.45+Math.min(lastSeen[p][d],20)*.08
+  ];
+  fns.forEach((fn,index)=>{
+   // Elección determinista del dígito de mayor peso; empates al dígito menor.
+   const guess=Array.from({length:5},(_,p)=>{
+    let best=0,bestWeight=-Infinity;
+    for(let d=0;d<10;d++){const w=fn(p,d);if(w>bestWeight){bestWeight=w;best=d}}
+    return String(best);
+   }).join('');
+   compare(stats[index],guess,actual);
   });
+  // Referencia aleatoria reproducible: un boleto aleatorio por estrategia evaluada.
+  // No se usa Math.random para que el resultado sea repetible entre cargas.
+  const seed=i+1;
+  const randomGuess=Array.from({length:5},(_,p)=>String((seed*9301+(p+1)*49297+233)%10)).join('');
+  compare(random,randomGuess,actual);
  }
- const ge=(arr,n)=>arr.slice(n).reduce((a,b)=>a+b,0);
- const body=totals.map(r=>`<tr><td>${r.windowSize}</td><td>${(r.positionHits/r.tickets).toFixed(3)} / 5</td><td>${r.directDraws}/${r.tested}</td><td>${ge(r.bestPosition,2)}</td><td>${ge(r.bestPosition,3)}</td><td>${ge(r.bestPosition,4)}</td><td>${r.bestPosition[5]}</td><td>${ge(r.bestUnordered,2)}</td><td>${ge(r.bestUnordered,3)}</td><td>${ge(r.bestUnordered,4)}</td><td>${r.bestUnordered[5]}</td></tr>`).join('');
- return `<div class="position-panel"><h3>Backtesting cronológico · ventanas TRIS</h3><p class="muted">Se prueban dos combinaciones diferentes por ventana, igual que tu forma habitual de jugar. Cada predicción usa solo resultados anteriores del mismo sorteo. La generación y la prueba comparten la misma puntuación y el mismo método para elegir las dos mejores combinaciones.</p><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th>Ventana</th><th>Promedio posicional por combinación</th><th>Sorteos con directa</th><th>≥2 pos.</th><th>≥3 pos.</th><th>≥4 pos.</th><th>5 pos.</th><th>≥2 sin orden</th><th>≥3 sin orden</th><th>≥4 sin orden</th><th>5 sin orden</th></tr></thead><tbody>${body}</tbody></table></div><p class="muted">Referencia aleatoria: 0.5 aciertos posicionales de 5 por combinación y aproximadamente 0.002% de probabilidad de al menos una directa entre dos combinaciones distintas. Las coincidencias sin orden y parciales son métricas informativas, no premios. El historial no garantiza ventaja futura.</p></div>`;
+ const rate=s=>s.tested?(s.exact/s.tested*100).toFixed(3)+'%':'—';
+ const body=stats.map(s=>`<tr><td>${s.name}</td><td>${s.tested}</td><td>${(s.positional/s.tested).toFixed(3)} / 5</td><td>${rate(s)}</td><td>${s.ge2}</td><td>${s.ge3}</td><td>${s.ge4}</td><td>${(s.unordered/s.tested).toFixed(3)} / 5</td></tr>`).join('');
+ return `<div class="position-panel"><h3>Auditoría individual · 10 estrategias TRIS</h3><p class="muted">Evaluación cronológica: cada estrategia predice cada resultado usando únicamente los 30 resultados anteriores del mismo sorteo. Para hacer la comparación reproducible, cada estrategia elige el dígito de mayor puntuación por posición; los empates favorecen al dígito menor. Esto evalúa su señal de puntuación, no la variación aleatoria de la generación actual.</p><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th>Estrategia</th><th>Pruebas</th><th>Prom. posición</th><th>Directas</th><th>≥2 pos.</th><th>≥3 pos.</th><th>≥4 pos.</th><th>Prom. sin orden</th></tr></thead><tbody>${body}<tr><td><b>Referencia aleatoria reproducible</b></td><td>${random.tested}</td><td>${(random.positional/random.tested).toFixed(3)} / 5</td><td>${rate(random)}</td><td>${random.ge2}</td><td>${random.ge3}</td><td>${random.ge4}</td><td>${(random.unordered/random.tested).toFixed(3)} / 5</td></tr></tbody></table></div><p class="muted">Resultados evaluados: ${random.tested}. Las coincidencias parciales son métricas informativas, no premios. Una ventaja histórica pequeña puede deberse al azar y no garantiza resultados futuros. Las diez estrategias siguen intactas; esta auditoría no modifica el generador ni el historial.</p></div>`;
 }
-
 
 function trisCrossBacktest(draw){
  const own=allEntriesFor('tris',draw).map((e,i)=>({value:String(e.value).replace(/\D/g,''),date:e.date?String(e.date).slice(0,10):'',order:i})).filter(e=>e.value.length===5);
