@@ -531,6 +531,7 @@ function backtestTris(values){
  const names=['E-FALTANTE','A-ATRASADO','C-CALIENTE','F-FRÍO','M-COMÚN','H1-EAC','H2-ACP','H3-ESCALERA','SNIPER ATRASADO','SNIPER POOL'];
  const stats=names.map(name=>({name,tested:0,exact:0,positional:0,unordered:0,ge2:0,ge3:0,ge4:0}));
  const random={tested:0,exact:0,positional:0,unordered:0,ge2:0,ge3:0,ge4:0};
+ const windowStats=[7,15,30,60].map(windowSize=>({name:'VENTANA '+windowSize,tested:0,exact:0,positional:0,unordered:0,ge2:0,ge3:0,ge4:0,windowSize}));
  const countUnordered=(a,b)=>{
   const left=Array(10).fill(0);for(const d of a)left[Number(d)]++;
   let n=0;for(const d of b){const k=Number(d);if(left[k]>0){n++;left[k]--}}
@@ -573,6 +574,11 @@ function backtestTris(values){
    }).join('');
    compare(stats[index],guess,actual);
   });
+  // Familia de ventanas: dos combinaciones por ventana, evaluadas en el mismo objetivo.
+  windowStats.forEach(stat=>{
+   const prior=rows.slice(Math.max(0,i-stat.windowSize),i);
+   trisCandidatesFromHistory(prior,2,5,stat.windowSize).forEach(guess=>compare(stat,guess,actual));
+  });
   // Referencia aleatoria reproducible: un boleto aleatorio por estrategia evaluada.
   // No se usa Math.random para que el resultado sea repetible entre cargas.
   let seed=(i+1)*1664525+1013904223;
@@ -580,8 +586,9 @@ function backtestTris(values){
   compare(random,randomGuess,actual);
  }
  const rate=s=>s.tested?(s.exact/s.tested*100).toFixed(3)+'%':'—';
- const body=stats.map(s=>`<tr><td>${s.name}</td><td>${s.tested}</td><td>${(s.positional/s.tested).toFixed(3)} / 5</td><td>${rate(s)}</td><td>${s.ge2}</td><td>${s.ge3}</td><td>${s.ge4}</td><td>${(s.unordered/s.tested).toFixed(3)} / 5</td></tr>`).join('');
- return `<div class="position-panel"><h3>Auditoría individual · 10 estrategias TRIS</h3><p class="muted">Evaluación cronológica: cada estrategia predice cada resultado usando únicamente los 30 resultados anteriores del mismo sorteo. Para hacer la comparación reproducible, cada estrategia elige el dígito de mayor puntuación por posición; los empates favorecen al dígito menor. Esto evalúa su señal de puntuación, no la variación aleatoria de la generación actual.</p><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th>Estrategia</th><th>Pruebas</th><th>Prom. posición</th><th>Directas</th><th>≥2 pos.</th><th>≥3 pos.</th><th>≥4 pos.</th><th>Prom. sin orden</th></tr></thead><tbody>${body}<tr><td><b>Referencia aleatoria reproducible</b></td><td>${random.tested}</td><td>${(random.positional/random.tested).toFixed(3)} / 5</td><td>${rate(random)}</td><td>${random.ge2}</td><td>${random.ge3}</td><td>${random.ge4}</td><td>${(random.unordered/random.tested).toFixed(3)} / 5</td></tr></tbody></table></div><p class="muted">Resultados evaluados: ${random.tested}. Las coincidencias parciales son métricas informativas, no premios. Una ventaja histórica pequeña puede deberse al azar y no garantiza resultados futuros. Las diez estrategias siguen intactas; esta auditoría no modifica el generador ni el historial.</p></div>`;
+ const renderRows=list=>list.map(s=>`<tr><td>${s.name}</td><td>${s.tested}</td><td>${(s.positional/s.tested).toFixed(3)} / 5</td><td>${rate(s)}</td><td>${s.ge2}</td><td>${s.ge3}</td><td>${s.ge4}</td><td>${(s.unordered/s.tested).toFixed(3)} / 5</td></tr>`).join('');
+ const body=renderRows(stats),windowBody=renderRows(windowStats);
+ return `<div class="position-panel"><h3>Auditoría individual · 10 estrategias TRIS</h3><p class="muted">Evaluación cronológica: cada estrategia predice cada resultado usando únicamente los 30 resultados anteriores del mismo sorteo. Para hacer la comparación reproducible, cada estrategia elige el dígito de mayor puntuación por posición; los empates favorecen al dígito menor. Esto evalúa su señal de puntuación, no la variación aleatoria de la generación actual.</p><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th>Estrategia</th><th>Pruebas</th><th>Prom. posición</th><th>Directas</th><th>≥2 pos.</th><th>≥3 pos.</th><th>≥4 pos.</th><th>Prom. sin orden</th></tr></thead><tbody>${body}<tr><td><b>Referencia aleatoria reproducible</b></td><td>${random.tested}</td><td>${(random.positional/random.tested).toFixed(3)} / 5</td><td>${rate(random)}</td><td>${random.ge2}</td><td>${random.ge3}</td><td>${random.ge4}</td><td>${(random.unordered/random.tested).toFixed(3)} / 5</td></tr></tbody></table></div><h4>Familia B · Ventanas históricas (dos combinaciones por ventana)</h4><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th>Ventana</th><th>Pruebas</th><th>Prom. posición</th><th>Directas</th><th>≥2 pos.</th><th>≥3 pos.</th><th>≥4 pos.</th><th>Prom. sin orden</th></tr></thead><tbody>${windowBody}</tbody></table></div><p class="muted">Resultados evaluados: ${random.tested}. Las coincidencias parciales son métricas informativas, no premios. Una ventaja histórica pequeña puede deberse al azar y no garantiza resultados futuros. Las diez estrategias originales y las cuatro ventanas se mantienen como familias separadas. Esta auditoría no modifica el historial.</p></div>`;
 }
 
 function trisCrossBacktest(draw){
