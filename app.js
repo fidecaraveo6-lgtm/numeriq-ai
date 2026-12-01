@@ -559,7 +559,7 @@ function backtestTris(values){
    (p,d)=>1+1/(1+matrix[p][d])*8,
    (p,d)=>1+matrix[p][d]*.55+Math.min(lastSeen[p][d],15)*.05,
    (p,d)=>1+matrix[p][d]*.35+lastSeen[p][d]*.10,
-   (p,d)=>1+matrix[p][d]*.25+(d===Number(String((p+'Clásico'.length)%10))?1.5:0),
+   (p,d)=>1+matrix[p][d]*.25+(d===Number(String((p+selectedDraw().length)%10))?1.5:0),
    (p,d)=>1+matrix[p][d]*.25+((d+p)%3===0?2:0),
    (p,d)=>1+Math.min(lastSeen[p][d],25)*.18+1/(1+matrix[p][d])*4,
    (p,d)=>1+matrix[p][d]*.45+Math.min(lastSeen[p][d],20)*.08
@@ -575,8 +575,8 @@ function backtestTris(values){
   });
   // Referencia aleatoria reproducible: un boleto aleatorio por estrategia evaluada.
   // No se usa Math.random para que el resultado sea repetible entre cargas.
-  const seed=i+1;
-  const randomGuess=Array.from({length:5},(_,p)=>String((seed*9301+(p+1)*49297+233)%10)).join('');
+  let seed=(i+1)*1664525+1013904223;
+  const randomGuess=Array.from({length:5},()=>{seed=(1664525*seed+1013904223)>>>0;return String(Math.floor(seed/4294967296*10))}).join('');
   compare(random,randomGuess,actual);
  }
  const rate=s=>s.tested?(s.exact/s.tested*100).toFixed(3)+'%':'—';
