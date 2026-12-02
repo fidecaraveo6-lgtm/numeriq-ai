@@ -1,3 +1,4 @@
+// NUMERIQ AI 2.4.8 — integración de prueba; disparador de publicación Netlify.
 // NUMERIQ AI 2.4 — motor TRIS aislado por sorteo y backtesting cronológico unificado.
 // NUMERIQ AI 2.0 — nombres de juegos y sorteos separados en el historial.
 const trisDraws=['Mediodía','De las 3','Extra','De las 7','Clásico'];
