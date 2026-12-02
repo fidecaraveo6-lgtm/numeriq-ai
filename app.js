@@ -555,7 +555,7 @@ $('#generateBtn').onclick=()=>{
  if(isPool18N){
   poolRows=generatePool18NStrategies();
   out=poolRows.map(row=>row.value);
-  coveragePanel=`<section class="position-panel" style="grid-column:1/-1"><h3>RADAR 5X · Pool 18N</h3><p class="muted">Pool base: ${melatePool18N.map(n=>String(n).padStart(2,'0')).join(' · ')}. Cinco métodos independientes, guardados en Centro de Aciertos para medirlos por separado.</p><div class="freq-list">${rows.map(row=>`<span class="freq-chip"><b>${escapeHtml(row.name)}</b><small>${escapeHtml(row.description)}</small></span>`).join('')}</div><p class="muted">Métodos experimentales basados en el pool visible de la captura y el histórico cargado. No son probabilidades ni garantía de premio.</p></section>`;
+  coveragePanel=`<section class="position-panel" style="grid-column:1/-1"><h3>RADAR 5X · Pool 18N</h3><p class="muted">Pool base: ${melatePool18N.map(n=>String(n).padStart(2,'0')).join(' · ')}. Cinco métodos independientes, guardados en Centro de Aciertos para medirlos por separado.</p><div class="freq-list">${poolRows.map(row=>`<span class="freq-chip"><b>${escapeHtml(row.name)}</b><small>${escapeHtml(row.description)}</small></span>`).join('')}</div><p class="muted">Métodos experimentales basados en el pool visible de la captura y el histórico cargado. No son probabilidades ni garantía de premio.</p></section>`;
  }else if(isCoverageGame){
   const rows=generateMelateCoverage(active.id,Math.min(n,30));
   out=rows.map(row=>row.map(v=>String(v).padStart(2,'0')).join(' · '));
