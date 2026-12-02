@@ -462,25 +462,26 @@ function radar5xWalkForward(){
  const dated=id=>allEntriesFor(id,'').map((e,i)=>({...e,_rank:dateRank(e.date),_order:i,_nums:parse(e)})).filter(e=>e._rank>0&&e._nums.length===6&&new Set(e._nums).size===6).sort((a,b)=>a._rank-b._rank||a._order-b._order);
  const melate=dated('melate'),source=[...dated('revancha'),...dated('revanchita')].sort((a,b)=>a._rank-b._rank||a._order-b._order);
  const windows=[10,20,50,100];
- const result=windows.map(window=>{
-  let tests=0,radarHits=0,baseHits=0,radar3=0,base3=0,radarDist=Array(7).fill(0),baseDist=Array(7).fill(0);
+ const results=windows.map(window=>{
+  let tests=0,radarHits=0,baseHits=0,radar3=0,base3=0;
+  const radarDist=Array(7).fill(0),baseDist=Array(7).fill(0),sourceQueue=[],melateQueue=[];
+  const sourceFreq=Array(57).fill(0),melateFreq=Array(57).fill(0);
+  let sourceIndex=0,melateIndex=0;
+  const add=(queue,freq,e)=>{queue.push(e);e._nums.forEach(n=>freq[n]++)};
+  const trim=(queue,freq)=>{while(queue.length>window){const old=queue.shift();old._nums.forEach(n=>freq[n]--)}};
+  const choose=freq=>Array.from({length:56},(_,i)=>i+1).sort((x,y)=>freq[y]-freq[x]||x-y).slice(0,6);
   for(const target of melate){
-   const priorSource=source.filter(e=>e._rank<target._rank).slice(-window);
-   const priorMelate=melate.filter(e=>e._rank<target._rank).slice(-window);
-   if(priorSource.length<window||priorMelate.length<window)continue;
-   const choose=history=>{
-    const freq=Array(57).fill(0);
-    history.forEach(e=>e._nums.forEach(n=>freq[n]++));
-    return Array.from({length:56},(_,i)=>i+1).sort((x,y)=>freq[y]-freq[x]||x-y).slice(0,6);
-   };
-   const actual=new Set(target._nums),radar=choose(priorSource),base=choose(priorMelate);
+   while(sourceIndex<source.length&&source[sourceIndex]._rank<target._rank){add(sourceQueue,sourceFreq,source[sourceIndex++]);trim(sourceQueue,sourceFreq)}
+   while(melateIndex<melate.length&&melate[melateIndex]._rank<target._rank){add(melateQueue,melateFreq,melate[melateIndex++]);trim(melateQueue,melateFreq)}
+   if(sourceQueue.length<window||melateQueue.length<window)continue;
+   const actual=new Set(target._nums),radar=choose(sourceFreq),base=choose(melateFreq);
    const rh=radar.filter(n=>actual.has(n)).length,bh=base.filter(n=>actual.has(n)).length;
    tests++;radarHits+=rh;baseHits+=bh;radarDist[rh]++;baseDist[bh]++;
    if(rh>=3)radar3++;if(bh>=3)base3++;
   }
   return {window,tests,radarAvg:tests?radarHits/tests:0,baseAvg:tests?baseHits/tests:0,radar3,base3,radarDist,baseDist};
  });
- return {windows:result,sourceCount:source.length,melateCount:melate.length};
+ return {windows:results,sourceCount:source.length,melateCount:melate.length};
 }
 function renderRadar5xLab(){
  const box=$('#radar5xResults');if(!box)return;
