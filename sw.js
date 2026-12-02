@@ -1,9 +1,9 @@
-const CACHE = 'numeriq-ai-v2-4-13-radarcards';
+const CACHE = 'numeriq-ai-v2-4-14-comparator';
 const ASSETS = [
   './',
   './index.html',
   './styles.css',
-  './app.js?v=2.4.11',
+  './app.js?v=2.4.14',
   './radar.js?v=1.3.0',
   './manual-entry.js?v=1.0.0',
   './manifest.json',
