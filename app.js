@@ -148,12 +148,29 @@ function importRows(rows,fileName,overrideGame='auto',overrideDraw=''){
  const dateIndex=headers.findIndex(h=>/(^|\b)(fecha|date|dia del sorteo|fecha del sorteo)(\b|$)/.test(h));
  const gameIndex=headers.findIndex(h=>/(^|\b)(juego|nombre del juego|producto|loteria|tipo de juego)(\b|$)/.test(h));
  const drawIndex=headers.findIndex(h=>/(sorteo|modalidad|turno|horario|hora)/.test(h));
- const resultIndexes=headers.map((h,i)=>({h,i})).filter(x=>!/(fecha|date|juego|producto|loteria|sorteo|modalidad|turno|horario|hora|concurso|folio|numero de sorteo|multiplicador)/.test(x.h)&&/(resultado|numeros?|combinacion|ganador|bolas?|numero\s*[1-6]|bola\s*[1-6]|\b[1-6]\b)/.test(x.h));
+ const resultIndexes=headers.map((h,i)=>({h,i})).filter(x=>!/(fecha|date|juego|producto|loteria|sorteo|modalidad|turno|horario|hora|concurso|folio|numero de sorteo|multiplicador)/.test(x.h)&&/(resultado|numeros?|combinacion|ganador|bolas?|numero\\s*[1-6]|bola\\s*[1-6]|\\b[1-6]\\b)/.test(x.h));
+ // Formato oficial de históricos Melate/Revancha (R1-R6) y Revanchita (F1-F6).
+ const positionPrefix=headers.includes('f1')?'f':'r';
+ const positionCols=Array.from({length:6},(_,i)=>headers.indexOf(positionPrefix+(i+1)));
+ const hasPositionCols=positionCols.every(i=>i>=0);
  const wideCols=headers.map((h,i)=>({h,i,gameId:detectGame(h),draw:detectGame(h)==='chispazo'?detectChispazoDraw(h):detectDraw(h)})).filter(x=>x.gameId&&(!['tris','chispazo'].includes(x.gameId)||x.draw));
+ // Formato posicional de los CSV oficiales: solo se leen R1-R6 o F1-F6.
+ if(hasPositionCols){
+  const gameId=userForcedGame||fileGame;
+  if(!['melate','revancha','revanchita'].includes(gameId))throw Error('El archivo contiene columnas R1-R6/F1-F6. Selecciona Melate, Revancha o Revanchita antes de importarlo.');
+  for(const row of data){
+   const nums=positionCols.map(i=>Number(String(row[i]??'').trim()));
+   const date=dateIndex>=0?String(row[dateIndex]||'').trim():'';
+   if(nums.length===6&&nums.every(n=>Number.isInteger(n)&&n>=1&&n<=56)&&new Set(nums).size===6){
+    addDetected(found,gameId,'','',nums.map(n=>String(n).padStart(2,'0')).join(' · '),date);
+   }
+  }
+ }
  // Formato ancho: cada columna representa un juego o una modalidad TRIS.
- for(const row of data){const date=dateIndex>=0?String(row[dateIndex]||'').trim():'';for(const col of wideCols){if(userForcedGame&&userForcedGame!==col.gameId)continue;for(const value of extractResult(row[col.i],col.gameId,col.h))addDetected(found,col.gameId,col.draw,'',value,date)}}
+ if(!hasPositionCols)for(const row of data){const date=dateIndex>=0?String(row[dateIndex]||'').trim():'';for(const col of wideCols){if(userForcedGame&&userForcedGame!==col.gameId)continue;for(const value of extractResult(row[col.i],col.gameId,col.h))addDetected(found,col.gameId,col.draw,'',value,date)}}
  // Formato vertical: juego, sorteo y resultado en columnas separadas; admite CSV mixto.
  for(const row of data){
+  if(hasPositionCols)continue;
   // Si hay columnas con nombres de juegos/sorteos, el archivo es formato ancho.
   // No volver a procesar esas mismas filas como formato vertical aunque también exista una columna "Juego".
   if(wideCols.length)continue;
