@@ -222,14 +222,37 @@ function importRows(rows,fileName,overrideGame='auto',overrideDraw=''){
  const userForcedGame=overrideGame&&overrideGame!=='auto'?overrideGame:'';
  const fileDraw=detectDraw(fileName),fileChispazoDraw=detectChispazoDraw(fileName);
  const dateIndex=headers.findIndex(h=>/(^|\b)(fecha|date|dia del sorteo|fecha del sorteo)(\b|$)/.test(h));
+ const contestIndex=headers.findIndex(h=>/^(concurso|numero de concurso|no de concurso|n concurso)$/.test(h));
+ const rCols=Array.from({length:6},(_,i)=>headers.indexOf('r'+(i+1)));
+ const fCols=Array.from({length:6},(_,i)=>headers.indexOf('f'+(i+1)));
+ const hasRCols=rCols.every(i=>i>=0),hasFCols=fCols.every(i=>i>=0);
+ const positionCols=hasFCols?fCols:hasRCols?rCols:[];
+ const hasPositionCols=positionCols.length===6;
  const gameIndex=headers.findIndex(h=>/(^|\b)(juego|nombre del juego|producto|loteria|tipo de juego)(\b|$)/.test(h));
  const drawIndex=headers.findIndex(h=>/(sorteo|modalidad|turno|horario|hora)/.test(h));
  const resultIndexes=headers.map((h,i)=>({h,i})).filter(x=>!/(fecha|date|juego|producto|loteria|sorteo|modalidad|turno|horario|hora|concurso|folio|numero de sorteo|multiplicador)/.test(x.h)&&/(resultado|numeros?|combinacion|ganador|bolas?|numero\\s*[1-6]|bola\\s*[1-6]|\\b[1-6]\\b|signo|zodiacal)/.test(x.h));
  const wideCols=headers.map((h,i)=>({h,i,gameId:detectGame(h),draw:detectGame(h)==='chispazo'?detectChispazoDraw(h):detectDraw(h)})).filter(x=>x.gameId&&(!['tris','chispazo'].includes(x.gameId)||x.draw));
+ // Históricos oficiales: Melate/Revancha usan R1-R6; Revanchita usa F1-F6.
+ if(hasPositionCols){
+  const inferredGame=hasFCols?'revanchita':fileGame;
+  const gameId=userForcedGame||inferredGame;
+  if(!['melate','revancha','revanchita'].includes(gameId))throw Error('No pude identificar el juego del histórico R1-R6/F1-F6. Selecciona Melate, Revancha o Revanchita.');
+  if((hasFCols&&gameId!=='revanchita')||(hasRCols&&gameId==='revanchita'))throw Error('Los encabezados de números no corresponden al juego seleccionado. F1-F6 es Revanchita; R1-R6 es Melate o Revancha.');
+  for(const row of data){
+   const nums=positionCols.map(i=>Number(String(row[i]??'').trim()));
+   const date=dateIndex>=0?String(row[dateIndex]||'').trim():'';
+   const contest=contestIndex>=0?String(row[contestIndex]||'').trim():'';
+   if(nums.length===6&&nums.every(n=>Number.isInteger(n)&&n>=1&&n<=56)&&new Set(nums).size===6){
+    addDetected(found,gameId,'','',nums.map(n=>String(n).padStart(2,'0')).join(' · '),date);
+    found[found.length-1].contest=contest;
+   }
+  }
+ }
  // Formato ancho: cada columna representa un juego o una modalidad TRIS.
-for(const row of data){const date=dateIndex>=0?String(row[dateIndex]||'').trim():'';for(const col of wideCols){if(userForcedGame&&userForcedGame!==col.gameId)continue;for(const value of extractResult(row[col.i],col.gameId,col.h))addDetected(found,col.gameId,col.draw,'',value,date)}}
+if(!hasPositionCols)for(const row of data){const date=dateIndex>=0?String(row[dateIndex]||'').trim():'';for(const col of wideCols){if(userForcedGame&&userForcedGame!==col.gameId)continue;for(const value of extractResult(row[col.i],col.gameId,col.h))addDetected(found,col.gameId,col.draw,'',value,date)}}
  // Formato vertical: juego, sorteo y resultado en columnas separadas; admite CSV mixto.
  for(const row of data){
+  if(hasPositionCols)continue;
   // Si hay columnas con nombres de juegos/sorteos, el archivo es formato ancho.
   // No volver a procesar esas mismas filas como formato vertical aunque también exista una columna "Juego".
   if(wideCols.length)continue;
@@ -258,7 +281,7 @@ for(const row of data){const date=dateIndex>=0?String(row[dateIndex]||'').trim()
  if(!unique.length)throw Error(`Se reconocieron ${found.length} filas, pero todas ya estaban importadas. No se duplicaron registros.`);
  const grouped=new Map();for(const r of unique){const k=[r.gameId,r.draw,r.mode].join('|');if(!grouped.has(k))grouped.set(k,[]);grouped.get(k).push(r)}
  const previousRecords=records;records=records.slice();
- for(const [k,items] of grouped){const [gameId,draw,mode]=k.split('|'),g=games.find(x=>x.id===gameId);const entries=items.map(x=>({value:x.value,date:x.date,importedAt:new Date().toISOString()}));records.push({gameId,draw,mode,values:entries.map(x=>x.value),entries,name:g?.name||gameId,gameLabel:gameId==='tris'?`TRIS · ${draw}`:gameId==='chispazo'?`CHISPAZO · ${draw}`:g?.name||gameId,count:entries.length,file:fileName,date:items.map(x=>x.date).filter(Boolean).sort((a,b)=>dateRank(a)-dateRank(b)).at(-1)||new Date().toLocaleDateString('es-MX')})}
+ for(const [k,items] of grouped){const [gameId,draw,mode]=k.split('|'),g=games.find(x=>x.id===gameId);const entries=items.map(x=>({value:x.value,date:x.date,...(x.contest?{contest:x.contest}:{}),importedAt:new Date().toISOString()}));records.push({gameId,draw,mode,values:entries.map(x=>x.value),entries,name:g?.name||gameId,gameLabel:gameId==='tris'?`TRIS · ${draw}`:gameId==='chispazo'?`CHISPAZO · ${draw}`:g?.name||gameId,count:entries.length,file:fileName,date:items.map(x=>x.date).filter(Boolean).sort((a,b)=>dateRank(a)-dateRank(b)).at(-1)||new Date().toLocaleDateString('es-MX')})}
  const oldRecords=previousRecords,oldTracked=tracked.map(c=>({...c}));
  if(!persist()){
   records=oldRecords;
@@ -475,8 +498,44 @@ function renderCombos(){
   if(!persist()){combo.played=previous;renderCombos()}
  }));
 }
+function radar5xWalkForward(){
+ const parse=e=>String(e.value||'').split(/[ ·,;\\s]+/).map(Number).filter(n=>Number.isInteger(n)&&n>=1&&n<=56);
+ const dated=id=>allEntriesFor(id,'').map((e,i)=>({...e,_rank:dateRank(e.date),_order:i,_nums:parse(e)})).filter(e=>e._rank>0&&e._nums.length===6&&new Set(e._nums).size===6).sort((a,b)=>a._rank-b._rank||a._order-b._order);
+ const melate=dated('melate'),source=[...dated('revancha'),...dated('revanchita')].sort((a,b)=>a._rank-b._rank||a._order-b._order);
+ const windows=[10,20,50,100];
+ const results=windows.map(window=>{
+  let tests=0,radarHits=0,baseHits=0,radar3=0,base3=0;
+  const radarDist=Array(7).fill(0),baseDist=Array(7).fill(0),sourceQueue=[],melateQueue=[];
+  const sourceFreq=Array(57).fill(0),melateFreq=Array(57).fill(0);
+  let sourceIndex=0,melateIndex=0;
+  const add=(queue,freq,e)=>{queue.push(e);e._nums.forEach(n=>freq[n]++)};
+  const trim=(queue,freq)=>{while(queue.length>window){const old=queue.shift();old._nums.forEach(n=>freq[n]--)}};
+  const choose=freq=>Array.from({length:56},(_,i)=>i+1).sort((x,y)=>freq[y]-freq[x]||x-y).slice(0,6);
+  for(const target of melate){
+   while(sourceIndex<source.length&&source[sourceIndex]._rank<target._rank){add(sourceQueue,sourceFreq,source[sourceIndex++]);trim(sourceQueue,sourceFreq)}
+   while(melateIndex<melate.length&&melate[melateIndex]._rank<target._rank){add(melateQueue,melateFreq,melate[melateIndex++]);trim(melateQueue,melateFreq)}
+   if(sourceQueue.length<window||melateQueue.length<window)continue;
+   const actual=new Set(target._nums),radar=choose(sourceFreq),base=choose(melateFreq);
+   const rh=radar.filter(n=>actual.has(n)).length,bh=base.filter(n=>actual.has(n)).length;
+   tests++;radarHits+=rh;baseHits+=bh;radarDist[rh]++;baseDist[bh]++;
+   if(rh>=3)radar3++;if(bh>=3)base3++;
+  }
+  return {window,tests,radarAvg:tests?radarHits/tests:0,baseAvg:tests?baseHits/tests:0,radar3,base3,radarDist,baseDist};
+ });
+ return {windows:results,sourceCount:source.length,melateCount:melate.length};
+}
+
+function renderRadar5xLab(){
+ const box=$('#radar5xResults');if(!box)return;
+ const data=radar5xWalkForward();
+ const rows=data.windows.map(s=>`<tr><td>${s.window}</td><td>${s.tests}</td><td><b>${s.tests?s.radarAvg.toFixed(3):'—'}</b></td><td>${s.tests?s.baseAvg.toFixed(3):'—'}</td><td>${s.radar3}</td><td>${s.base3}</td></tr>`).join('');
+ const enough=data.windows.some(s=>s.tests>0);
+ box.innerHTML=`<div class="freq-grid"><div class="freq-card"><b>Melate válidos</b><p>${data.melateCount}</p></div><div class="freq-card"><b>Revancha + Revanchita válidos</b><p>${data.sourceCount}</p></div></div><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th>Ventana</th><th>Pruebas</th><th>RADAR 5X prom.</th><th>Frecuencia Melate prom.</th><th>RADAR 3+</th><th>Base 3+</th></tr></thead><tbody>${rows}</tbody></table></div><p class="muted">Método: para cada Melate se toman exclusivamente los últimos N sorteos de Revancha/Revanchita y los últimos N Melate con fecha estrictamente anterior. Se eligen los seis números más frecuentes; los empates favorecen al número menor. No se utiliza R7. Las pruebas sin N antecedentes completos se excluyen.</p>${enough?'':'<p class="muted">Aún no hay suficientes resultados fechados para ejecutar estas ventanas. Importa los tres históricos con sus fechas.</p>'}<p class="muted">Esta evaluación es descriptiva y exploratoria. Una diferencia histórica no implica mayor probabilidad en próximos sorteos.</p>`;
+}
+
 function renderAll(){
  renderHistory();
+ renderRadar5xLab();
  renderLatestResults();
  renderCombos();
  // El panel estadístico puede incluir backtesting y radar entre sorteos.
@@ -909,4 +968,17 @@ $('#backupFile').addEventListener('change',async e=>{
   if(status)status.textContent='No se pudo restaurar el respaldo: '+(err&&err.message?err.message:String(err));
  }finally{e.target.value=''}
 });
+// Navegación por apartados: muestra una sola vista para evitar pantallas saturadas.
+(function initModuleNavigation(){
+ const menu=$('#sideMenu'),toggle=$('#menuToggle'),close=$('#menuClose'),scrim=$('#menuScrim');
+ if(!menu||!toggle||!scrim)return;
+ function setMenu(open){menu.classList.toggle('open',open);menu.setAttribute('aria-hidden',String(!open));toggle.setAttribute('aria-expanded',String(open));scrim.hidden=!open;document.body.classList.toggle('menu-open',open)}
+ function showPage(name){document.querySelectorAll('[data-page]').forEach(el=>el.classList.toggle('page-active',el.dataset.page===name));document.querySelectorAll('[data-go]').forEach(el=>el.classList.toggle('active',el.dataset.go===name));setMenu(false);window.scrollTo({top:0,behavior:'smooth'});}
+ toggle.addEventListener('click',()=>setMenu(!menu.classList.contains('open')));
+ close?.addEventListener('click',()=>setMenu(false));scrim.addEventListener('click',()=>setMenu(false));
+ document.querySelectorAll('[data-go]').forEach(btn=>btn.addEventListener('click',()=>showPage(btn.dataset.go)));
+ document.addEventListener('keydown',e=>{if(e.key==='Escape')setMenu(false)});
+ showPage('home');
+})();
+
 renderAll();window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e;$('#installBtn').hidden=false});$('#installBtn').onclick=async()=>{if(deferredPrompt){deferredPrompt.prompt();await deferredPrompt.userChoice;deferredPrompt=null;$('#installBtn').hidden=true}};if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
