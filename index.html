@@ -33,7 +33,7 @@
   <p>Explora historiales, analiza frecuencias y crea combinaciones para tus sorteos favoritos.</p>
   <div class="hero-stats"><div><b id="drawCount">0</b><small>REGISTROS IMPORTADOS</small></div><div><b>6</b><small>MÓDULOS DE SORTEO</small></div><div><b>24/7</b><small>ANÁLISIS LOCAL</small></div></div>
 </section>
-<section class="section-head page-section" data-page="home"><div><div class="eyebrow">PLATAFORMA</div><h2>Tus sorteos</h2></div><span class="tag">VERSIÓN 2.4.17 · RADAR 5X MELATE</span></section>
+<section class="section-head page-section" data-page="home"><div><div class="eyebrow">PLATAFORMA</div><h2>Tus sorteos</h2></div><span class="tag">VERSIÓN 2.4.18 · RADAR 5X MELATE</span></section>
 <section class="games-grid page-section" data-page="games" id="games"></section>
 <section class="panel page-section" data-page="data">
  <div class="panel-head"><div><div class="eyebrow">HERRAMIENTAS</div><h2>Centro de datos</h2></div><span class="panel-icon">⌁</span></div>
@@ -72,7 +72,15 @@
   <article class="lab-card"><span>08</span><h3>Buscador de secuencias</h3><p>Exploración de transiciones y pares históricos.</p><em>En diseño</em></article>
  </div>
  <section class="position-panel radar5x-panel"><h3>ANÁLISIS HISTÓRICO · MELATE</h3><p class="muted">Resumen descriptivo del histórico de Melate. El generador independiente está en RADAR PREDICTIVO 5X · MELATE.</p><div id="radar5xResults"><p class="muted">Cargando resumen histórico…</p></div></section>
-  <p class="lab-note">Ningún método se considerará superior hasta compararlo con una referencia aleatoria y medir sus resultados fuera de muestra.</p>
+  <section class="panel melate-radar-panel" id="radar5xMelatePanel">
+  <div class="panel-head"><div><div class="eyebrow">MOTOR EXPERIMENTAL · EXCLUSIVO MELATE</div><h2>RADAR PREDICTIVO 5X · MELATE</h2></div><span class="panel-icon">◉</span></div>
+  <p class="muted">Motor independiente de TRIS. Analiza exclusivamente el histórico de MELATE y genera cinco combinaciones de seis números distintos del 1 al 56. No utiliza Revancha, Revanchita ni R7.</p>
+  <div id="radarMelateStatus" class="status" aria-live="polite">Preparado para analizar el histórico exclusivo de Melate.</div>
+  <button type="button" class="primary-btn" id="radarMelateRun">✦ Generar cinco combinaciones MELATE</button>
+  <div id="radarMelateOutput"></div>
+  <p class="muted">Los índices son comparativos, no probabilidades. Ningún método garantiza premios. Las pruebas se guardan como experimentales y se evalúan contra resultados posteriores de MELATE.</p>
+ </section>
+ <p class="lab-note">Ningún método se considerará superior hasta compararlo con una referencia aleatoria y medir sus resultados fuera de muestra.</p>
 </section>
 <section class="panel page-section" data-page="compare">
  <div class="panel-head"><div><div class="eyebrow">EVALUACIÓN</div><h2>Comparador de estrategias</h2></div><span class="panel-icon">▥</span></div>
@@ -106,5 +114,5 @@
 <script src="manual-entry.js?v=1.0.0"></script>
 <script src="radar.js?v=1.3.1"></script>
 <script src="lab-engines.js?v=1.0.0"></script>
-<script src="radar-melate.js?v=1.0.1"></script>
+<script src="radar-melate.js?v=1.0.2"></script>
 </body></html>
