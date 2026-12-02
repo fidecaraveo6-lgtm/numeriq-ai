@@ -86,13 +86,13 @@
   };
   const render = () => {
     if ($('radar5xPanel')) return;
-    const main=document.querySelector('.app-shell main');
-    if(!main)return;
+    const lab=document.querySelector('.page-section[data-page="lab"]');
+    if(!lab)return;
     const section=document.createElement('section');
-    section.className='panel';
+    section.className='panel tris-radar-panel';
     section.id='radar5xPanel';
     section.innerHTML=`
-      <div class="panel-head"><div><div class="eyebrow">MOTOR EXPERIMENTAL</div><h2>RADAR PREDICTIVO 5X</h2></div><span class="panel-icon">⌁</span></div>
+      <div class="panel-head"><div><div class="eyebrow">MOTOR EXPERIMENTAL · EXCLUSIVO TRIS</div><h2>RADAR PREDICTIVO 5X · TRIS</h2></div><span class="panel-icon">⌁</span></div>
       <p class="muted">Cinco métodos experimentales inspirados en la referencia que compartiste. Trabaja con el historial del sorteo TRIS seleccionado, sin mezclar modalidades.</p>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px 0">
         <label class="field-label">Sorteo TRIS<select id="radar5xDraw" style="display:block;width:100%;margin-top:6px;padding:10px;border-radius:8px"><option>Mediodía</option><option>De las 3</option><option>Extra</option><option>De las 7</option><option>Clásico</option></select></label>
@@ -102,7 +102,8 @@
       <div id="radar5xStatus" class="status" aria-live="polite">Selecciona un sorteo para comenzar.</div>
       <div id="radar5xOutput"></div>
       <p class="muted" style="margin-top:12px">Las puntuaciones son índices comparativos internos, no porcentajes ni probabilidades. Para saber qué método sirve, debemos evaluarlo con resultados futuros que no se usaron para construir la combinación.</p>`;
-    main.insertBefore(section,main.querySelector('footer')||null);
+    const melatePanel=lab.querySelector('.radar5x-panel');
+    if(melatePanel)lab.insertBefore(section,melatePanel);else lab.appendChild(section);
     $('radar5xRun').addEventListener('click',run);
     $('radar5xDraw').addEventListener('change',()=>{$('radar5xOutput').innerHTML='';$('radar5xStatus').textContent='Sorteo cambiado. Ejecuta de nuevo el radar.';});
   };
