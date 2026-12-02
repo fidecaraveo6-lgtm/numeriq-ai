@@ -1,10 +1,10 @@
-const CACHE = 'numeriq-ai-v2-4-15-lab';
+const CACHE = 'numeriq-ai-v2-4-16-radar-separation';
 const ASSETS = [
   './',
   './index.html',
   './styles.css',
   './app.js?v=2.4.15',
-  './radar.js?v=1.3.0',
+  './radar.js?v=1.3.1',
   './manual-entry.js?v=1.0.0',
   './lab-engines.js?v=1.0.0',
   './manifest.json',
