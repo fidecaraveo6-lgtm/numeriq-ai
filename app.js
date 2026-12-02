@@ -149,20 +149,27 @@ function importRows(rows,fileName,overrideGame='auto',overrideDraw=''){
  const gameIndex=headers.findIndex(h=>/(^|\b)(juego|nombre del juego|producto|loteria|tipo de juego)(\b|$)/.test(h));
  const drawIndex=headers.findIndex(h=>/(sorteo|modalidad|turno|horario|hora)/.test(h));
  const resultIndexes=headers.map((h,i)=>({h,i})).filter(x=>!/(fecha|date|juego|producto|loteria|sorteo|modalidad|turno|horario|hora|concurso|folio|numero de sorteo|multiplicador)/.test(x.h)&&/(resultado|numeros?|combinacion|ganador|bolas?|numero\\s*[1-6]|bola\\s*[1-6]|\\b[1-6]\\b)/.test(x.h));
- // Formato oficial de históricos Melate/Revancha (R1-R6) y Revanchita (F1-F6).
- const positionPrefix=headers.includes('f1')?'f':'r';
- const positionCols=Array.from({length:6},(_,i)=>headers.indexOf(positionPrefix+(i+1)));
- const hasPositionCols=positionCols.every(i=>i>=0);
+ // Históricos oficiales: Melate/Revancha usan R1-R6; Revanchita usa F1-F6.
+ const rCols=Array.from({length:6},(_,i)=>headers.indexOf('r'+(i+1)));
+ const fCols=Array.from({length:6},(_,i)=>headers.indexOf('f'+(i+1)));
+ const hasRCols=rCols.every(i=>i>=0),hasFCols=fCols.every(i=>i>=0);
+ const positionCols=hasFCols?fCols:hasRCols?rCols:[];
+ const hasPositionCols=positionCols.length===6;
+ const contestIndex=headers.findIndex(h=>/^(concurso|numero de concurso|no de concurso|n concurso)$/.test(h));
  const wideCols=headers.map((h,i)=>({h,i,gameId:detectGame(h),draw:detectGame(h)==='chispazo'?detectChispazoDraw(h):detectDraw(h)})).filter(x=>x.gameId&&(!['tris','chispazo'].includes(x.gameId)||x.draw));
- // Formato posicional de los CSV oficiales: solo se leen R1-R6 o F1-F6.
+ // Leer solo las seis columnas ganadoras; nunca incluir concurso, producto, bolsa ni adicional R7.
  if(hasPositionCols){
-  const gameId=userForcedGame||fileGame;
-  if(!['melate','revancha','revanchita'].includes(gameId))throw Error('El archivo contiene columnas R1-R6/F1-F6. Selecciona Melate, Revancha o Revanchita antes de importarlo.');
+  const inferredGame=hasFCols?'revanchita':fileGame;
+  const gameId=userForcedGame||inferredGame;
+  if(!['melate','revancha','revanchita'].includes(gameId))throw Error('No pude identificar el juego del histórico R1-R6/F1-F6. Selecciona Melate, Revancha o Revanchita.');
+  if((hasFCols&&gameId!=='revanchita')||(hasRCols&&gameId==='revanchita'))throw Error('Los encabezados de números no corresponden al juego seleccionado. F1-F6 es Revanchita; R1-R6 es Melate o Revancha.');
   for(const row of data){
    const nums=positionCols.map(i=>Number(String(row[i]??'').trim()));
    const date=dateIndex>=0?String(row[dateIndex]||'').trim():'';
+   const contest=contestIndex>=0?String(row[contestIndex]||'').trim():'';
    if(nums.length===6&&nums.every(n=>Number.isInteger(n)&&n>=1&&n<=56)&&new Set(nums).size===6){
     addDetected(found,gameId,'','',nums.map(n=>String(n).padStart(2,'0')).join(' · '),date);
+    found[found.length-1].contest=contest;
    }
   }
  }
@@ -198,7 +205,7 @@ function importRows(rows,fileName,overrideGame='auto',overrideDraw=''){
  const unique=[];for(const x of found){const k=[x.gameId,x.draw||'',norm(x.date||''),String(x.value)].join('|');if(seen.has(k))continue;seen.add(k);unique.push(x)}
  if(!unique.length)throw Error(`Se reconocieron ${found.length} filas, pero todas ya estaban importadas. No se duplicaron registros.`);
  const grouped=new Map();for(const r of unique){const k=[r.gameId,r.draw,r.mode].join('|');if(!grouped.has(k))grouped.set(k,[]);grouped.get(k).push(r)}
- for(const [k,items] of grouped){const [gameId,draw,mode]=k.split('|'),g=games.find(x=>x.id===gameId);const entries=items.map(x=>({value:x.value,date:x.date,importedAt:new Date().toISOString()}));records.push({gameId,draw,mode,values:entries.map(x=>x.value),entries,name:g?.name||gameId,gameLabel:gameId==='tris'?`TRIS · ${draw}`:gameId==='chispazo'?`CHISPAZO · ${draw}`:g?.name||gameId,count:entries.length,file:fileName,date:items.map(x=>x.date).filter(Boolean).sort((a,b)=>dateRank(a)-dateRank(b)).at(-1)||new Date().toLocaleDateString('es-MX')})}
+ for(const [k,items] of grouped){const [gameId,draw,mode]=k.split('|'),g=games.find(x=>x.id===gameId);const entries=items.map(x=>({value:x.value,date:x.date,...(x.contest?{contest:x.contest}:{}),importedAt:new Date().toISOString()}));records.push({gameId,draw,mode,values:entries.map(x=>x.value),entries,name:g?.name||gameId,gameLabel:gameId==='tris'?`TRIS · ${draw}`:gameId==='chispazo'?`CHISPAZO · ${draw}`:g?.name||gameId,count:entries.length,file:fileName,date:items.map(x=>x.date).filter(Boolean).sort((a,b)=>dateRank(a)-dateRank(b)).at(-1)||new Date().toLocaleDateString('es-MX')})}
  updateTrackedHits();persist();$('#importStatus').textContent=`Listo: ${unique.length} resultados nuevos reconocidos (${found.length-unique.length} duplicados omitidos), organizados en ${grouped.size} grupos.`;
 }
 function allEntriesFor(gameId,draw=''){
