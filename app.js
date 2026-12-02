@@ -484,6 +484,46 @@ function trisStrategyRows(draw){
  return rows;
 }
 
+// Pool 18N de referencia observado en la captura del 18 de noviembre.
+// Se mantiene separado del histórico completo y de los otros juegos.
+const melatePool18N=[12,15,18,19,20,23,24,28,29,32,38,40,41,42,44,50,51,54];
+function generatePool18NStrategies(){
+ const freq=numberWeights('melate','',56),pool=melatePool18N.slice();
+ const score=n=>Math.log(Math.max(1,freq[n-1]));
+ const pick=(name)=>{
+  let best=null,bestScore=-Infinity;
+  for(let attempt=0;attempt<500;attempt++){
+   const nums=[];
+   const ordered=pool.slice().sort((a,b)=>score(b)-score(a));
+   while(nums.length<6){
+    const candidates=pool.filter(n=>!nums.includes(n));
+    let weights=candidates.map(n=>{
+     const f=Math.max(.1,freq[n-1]);
+     if(name==='RADAR DE FRECUENCIA')return f;
+     if(name==='MAESTRA SNIPER')return Math.pow(f,1.6);
+     if(name==='REVANCHA DIRECTA')return f*(n%2?1.08:1);
+     if(name==='COBERTURA QUIRÚRGICA')return 1/(1+nums.filter(x=>Math.abs(x-n)<=2).length*2);
+     return f;
+    });
+    const total=weights.reduce((a,b)=>a+b,0);let r=Math.random()*total,chosen=candidates[0];
+    for(let i=0;i<candidates.length;i++){r-=weights[i];if(r<=0){chosen=candidates[i];break}}
+    nums.push(chosen);
+   }
+   nums.sort((a,b)=>a-b);
+   const sum=nums.reduce((a,b)=>a+b,0),odd=nums.filter(n=>n%2).length;
+   const base=nums.reduce((a,n)=>a+score(n),0);
+   const shape=name==='EQUILIBRADA TOP GAUSS'?-Math.abs(sum-198)/18-Math.abs(odd-3)*.8:
+    name==='COBERTURA QUIRÚRGICA'?nums.slice(1).reduce((a,n,i)=>a+Math.min(12,n-nums[i]),0)*.03:0;
+   const value=base+shape;
+   if(value>bestScore){best=nums;bestScore=value}
+  }
+  return best;
+ };
+ const specs=[['EQUILIBRADA TOP GAUSS','Equilibrio de suma y pares/impares'],['RADAR DE FRECUENCIA','Ponderación por frecuencia histórica de Melate'],['MAESTRA SNIPER','Mayor peso a números frecuentes del pool'],['COBERTURA QUIRÚRGICA','Busca dispersión dentro del pool'],['REVANCHA DIRECTA','Variante experimental del pool; no copia resultados']];
+ const used=new Set();
+ return specs.map(([name,description])=>{let nums=pick(name),key=nums.join('-'),tries=0;while(used.has(key)&&tries++<12){nums=pick(name);key=nums.join('-')}used.add(key);return {name,description,value:nums.map(n=>String(n).padStart(2,'0')).join(' · ')}});
+}
+
 // Genera combinaciones de 6 números con cobertura y diversidad entre jugadas.
 function generateMelateCoverage(gameId,count){
  const weights=numberWeights(gameId,'',56),chosenRows=[],used=new Set();
@@ -508,10 +548,16 @@ function generateMelateCoverage(gameId,count){
 $('#generateBtn').onclick=()=>{
  const n=Math.max(1,Math.min(100,Number($('#amount').value)||10)),draw=selectedDraw(),mode=$('#mode').value,gameLabel=active.name;
  const isCoverageGame=['melate','revancha','revanchita'].includes(active.id)&&mode!=='Adicional';
+ const isPool18N=active.id==='melate'&&mode!=='Adicional';
  // Evita generar primero n combinaciones aleatorias que luego serían descartadas
  // por el generador de cobertura de Melate/Revancha/Revanchita.
  let out=[],coveragePanel='';
- if(isCoverageGame){
+ if(isPool18N){
+  const rows=generatePool18NStrategies();
+  out=rows.map(row=>row.value);
+  rows.forEach((row,i)=>tracked.push({id:`${now}-pool18n-${i}-${Math.random().toString(36).slice(2,6)}`,gameId:'melate',gameLabel:'MELATE',draw:'',mode:'Pool 18N',value:row.value,createdAt:now,strategy:row.name}));
+  coveragePanel=`<section class="position-panel" style="grid-column:1/-1"><h3>RADAR 5X · Pool 18N</h3><p class="muted">Pool base: ${melatePool18N.map(n=>String(n).padStart(2,'0')).join(' · ')}. Cinco métodos independientes, guardados en Centro de Aciertos para medirlos por separado.</p><div class="freq-list">${rows.map(row=>`<span class="freq-chip"><b>${escapeHtml(row.name)}</b><small>${escapeHtml(row.description)}</small></span>`).join('')}</div><p class="muted">Métodos experimentales basados en el pool visible de la captura y el histórico cargado. No son probabilidades ni garantía de premio.</p></section>`;
+ }else if(isCoverageGame){
   const rows=generateMelateCoverage(active.id,Math.min(n,30));
   out=rows.map(row=>row.map(v=>String(v).padStart(2,'0')).join(' · '));
   const unique=new Set(rows.flat());
