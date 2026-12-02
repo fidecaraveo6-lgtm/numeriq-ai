@@ -1,10 +1,10 @@
-const CACHE = 'numeriq-ai-v2-4-11-trisgen';
+const CACHE = 'numeriq-ai-v2-4-12-radarout';
 const ASSETS = [
   './',
   './index.html',
   './styles.css',
   './app.js?v=2.4.11',
-  './radar.js?v=1.1.0',
+  './radar.js?v=1.2.0',
   './manual-entry.js?v=1.0.0',
   './manifest.json',
   './icon.svg',
