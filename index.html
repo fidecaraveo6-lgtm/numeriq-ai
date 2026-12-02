@@ -104,5 +104,5 @@
 (()=>{const clean=()=>{const root=document.getElementById('latestResults');if(!root)return;root.querySelectorAll('.latest-card').forEach(card=>{const heading=card.querySelector('h3')?.textContent||'';if(/CHISPAZO\\s*[·-]\\s*Historial anterior/i.test(heading))card.remove();});};const start=()=>{const root=document.getElementById('latestResults');if(!root)return;clean();new MutationObserver(clean).observe(root,{childList:true,subtree:true});};if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();})();
 </script>
 <script src="manual-entry.js?v=1.0.0"></script>
-<script src="radar.js?v=1.0.0"></script>
+<script src="radar.js?v=1.1.0"></script>
 </body></html>
