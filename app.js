@@ -535,11 +535,36 @@ function renderRadar5xLab(){
  box.innerHTML=`<div class="freq-grid"><div class="freq-card"><b>Melate válidos</b><p>${data.melateCount}</p></div><div class="freq-card"><b>Revancha + Revanchita válidos</b><p>${data.sourceCount}</p></div></div><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th>Ventana</th><th>Pruebas</th><th>RADAR 5X prom.</th><th>Frecuencia Melate prom.</th><th>RADAR 3+</th><th>Base 3+</th></tr></thead><tbody>${rows}</tbody></table></div><p class="muted">Método: para cada Melate se toman exclusivamente los últimos N sorteos de Revancha/Revanchita y los últimos N Melate con fecha estrictamente anterior. Se eligen los seis números más frecuentes; los empates favorecen al número menor. No se utiliza R7. Las pruebas sin N antecedentes completos se excluyen.</p>${enough?'':'<p class="muted">Aún no hay suficientes resultados fechados para ejecutar estas ventanas. Importa los tres históricos con sus fechas.</p>'}<p class="muted">Esta evaluación es descriptiva y exploratoria. Una diferencia histórica no implica mayor probabilidad en próximos sorteos.</p>`;
 }
 
+function renderStrategyComparator(){
+ const box=$('#strategyComparator');if(!box)return;
+ const radar=tracked.filter(c=>c.recordType==='experiment'&&c.strategyFamily==='radar5x');
+ if(!radar.length){
+  box.innerHTML='<div class="compare-empty"><strong>Esperando pronósticos RADAR 5X</strong><small>Cuando ejecutes las cinco estrategias, aparecerán aquí. Se evaluarán al registrar el resultado posterior del mismo sorteo.</small></div>';return;
+ }
+ const groups=new Map();
+ for(const c of radar){
+  const name=String(c.strategy||'RADAR 5X').replace(/^RADAR 5X\s*·\s*/,'');
+  const key=[c.draw||'Sin sorteo',c.mode||'Sin modalidad',name].join('|');
+  if(!groups.has(key))groups.set(key,{draw:c.draw||'Sin sorteo',mode:c.mode||'Sin modalidad',name,total:0,evaluated:0,pending:0,exact:0,positional:[0,0,0,0,0,0],unordered:[0,0,0,0,0,0]});
+  const g=groups.get(key);g.total++;
+  if(!c.hit){g.pending++;continue}
+  g.evaluated++;
+  if(c.hit.exact)g.exact++;
+  const p=Math.max(0,Math.min(5,Number(c.hit.matches)||0));
+  const u=Math.max(0,Math.min(5,Number(c.hit.unorderedMatches)||0));
+  g.positional[p]++;g.unordered[u]++;
+ }
+ const buckets=(arr)=>[2,3,4,5].map(n=>arr[n]).join('</td><td>');
+ const rows=[...groups.values()].sort((a,b)=>a.draw.localeCompare(b.draw)||a.mode.localeCompare(b.mode)||a.name.localeCompare(b.name)).map(g=>`<tr><td><b>${escapeHtml(g.name)}</b><br><small>${escapeHtml(g.draw)} · ${escapeHtml(g.mode)}</small></td><td>${g.total}</td><td>${g.evaluated}</td><td>${g.exact}</td><td>${buckets(g.unordered)}</td><td>${g.pending}</td></tr>`).join('');
+ const total=radar.length,evaluated=radar.filter(c=>!!c.hit).length,pending=total-evaluated,exact=radar.filter(c=>c.hit?.exact).length;
+ box.innerHTML=`<div class="freq-grid"><div class="freq-card"><b>Pronósticos RADAR</b><p>${total}</p></div><div class="freq-card"><b>Evaluados</b><p>${evaluated}</p></div><div class="freq-card"><b>Pendientes</b><p>${pending}</p></div><div class="freq-card"><b>Exactos</b><p>${exact}</p></div></div><h3>Rendimiento por estrategia</h3><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;min-width:620px"><thead><tr><th style="text-align:left">Estrategia · sorteo</th><th>Total</th><th>Evaluados</th><th>Exactos</th><th>2 / 3 / 4 / 5 dígitos sin orden</th><th>Pendientes</th></tr></thead><tbody>${rows}</tbody></table></div><p class="muted">Los aciertos sin orden cuentan coincidencias de dígitos respetando repeticiones. Los aciertos posicionales se conservan en el Centro de Aciertos. Una coincidencia parcial no es premio. Solo se evalúa contra el primer resultado posterior del mismo sorteo.</p>`;
+}
 function renderAll(){
  renderHistory();
  renderRadar5xLab();
  renderLatestResults();
  renderCombos();
+ renderStrategyComparator();
  // El panel estadístico puede incluir backtesting y radar entre sorteos.
  // Solo recalcularlo cuando el usuario está viendo esa pestaña.
  if(active&&!$('#statsPane').hidden)updateStatsPanel();
