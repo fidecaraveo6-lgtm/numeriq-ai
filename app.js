@@ -317,6 +317,7 @@ function renderCombos(){
 }
 function renderAll(){
  renderHistory();
+ renderRadar5xLab();
  renderLatestResults();
  renderCombos();
  // El panel estadístico puede incluir backtesting y radar entre sorteos.
