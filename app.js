@@ -982,5 +982,5 @@ $('#backupFile').addEventListener('change',async e=>{
  showPage('home');
 })();
 
-window.addEventListener('numeriq:combos-updated',()=>{try{const latest=JSON.parse(localStorage.getItem(comboKey)||'[]');if(Array.isArray(latest)){tracked=latest;updateTrackedHits();renderCombos();}}catch(err){console.error('No se pudo sincronizar Centro de Aciertos:',err)}});
+window.addEventListener('numeriq:combos-updated',()=>{try{const latest=JSON.parse(localStorage.getItem(comboKey)||'[]');if(Array.isArray(latest)){tracked=latest;renderCombos();}}catch(err){console.error('No se pudo mostrar el Centro de Aciertos:',err)}});
 renderAll();window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e;$('#installBtn').hidden=false});$('#installBtn').onclick=async()=>{if(deferredPrompt){deferredPrompt.prompt();await deferredPrompt.userChoice;deferredPrompt=null;$('#installBtn').hidden=true}};if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
