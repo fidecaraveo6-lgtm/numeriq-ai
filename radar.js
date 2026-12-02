@@ -55,48 +55,34 @@
   };
   const norm=(values)=>{const max=Math.max(1,...values),min=Math.min(...values);return values.map(v=>max===min?0.5:(v-min)/(max-min));};
   const buildCandidate = (history,digits,strategy) => {
-    const st=makeStats(history,digits);
-    const last=history.at(-1) || '00000';
-    const posScores=[];
+    const st=makeStats(history,digits),last=history.at(-1)||'00000',posScores=[];
     for(let p=0;p<digits;p++){
-      const c=st.counts[p],g=st.lastGap[p],f=st.fibo[p];
-      let raw=[];
+      const c=st.counts[p],g=st.lastGap[p],f=st.fibo[p],raw=[];
       for(let d=0;d<10;d++){
-        if(strategy.id==='mirror'){
-          const mirror=9-Number(last[last.length-digits+p]);
-          raw[d]=(d===mirror?4:0)+c[d]*0.7+f[d]*0.08;
-        } else if(strategy.id==='fibo'){
-          raw[d]=f[d]+c[d]*0.15;
-        } else if(strategy.id==='mature'){
-          raw[d]=g[d]*1.15+Math.log1p(c[d])*0.7;
-        } else if(strategy.id==='due'){
-          raw[d]=Math.log1p(c[d])*1.4+g[d]*0.55;
-        } else {
-          raw[d]=c[d]*0.65+f[d]*0.12+g[d]*0.12;
-        }
+        if(strategy.id==='mirror'){const mirror=9-Number(last[last.length-digits+p]);raw[d]=(d===mirror?4:0)+c[d]*0.7+f[d]*0.08;}
+        else if(strategy.id==='fibo')raw[d]=f[d]+c[d]*0.15;
+        else if(strategy.id==='mature')raw[d]=g[d]*1.15+Math.log1p(c[d])*0.7;
+        else if(strategy.id==='due')raw[d]=Math.log1p(c[d])*1.4+g[d]*0.55;
+        else raw[d]=c[d]*0.65+f[d]*0.12+g[d]*0.12;
       }
       posScores.push(norm(raw));
     }
-    let best=null,bestRaw=-Infinity,bestResidue=0;
-    const total=10**digits;
-    for(let n=0;n<total;n++){
-      const value=String(n).padStart(digits,'0');
-      let score=0,sum=0;
-      for(let p=0;p<digits;p++){const d=Number(value[p]);score+=posScores[p][d];sum+=d;}
-      if(strategy.id==='golden'){
-        const residue=sum%9;
-        score += (st.residueCounts[residue]/Math.max(1,history.length))*0.7;
+    let best='',bestRaw=-Infinity,bestResidue=0;
+    if(strategy.id!=='golden'){
+      for(let p=0;p<digits;p++){let pick=0;for(let d=1;d<10;d++)if(posScores[p][d]>posScores[p][pick])pick=d;best+=String(pick);}
+      bestRaw=[...best].reduce((sum,d,p)=>sum+posScores[p][Number(d)],0);
+      bestResidue=[...best].reduce((sum,d)=>sum+Number(d),0)%9;
+    }else{
+      let states=Array.from({length:9},()=>null);states[0]={score:0,value:''};
+      for(let p=0;p<digits;p++){
+        const next=Array.from({length:9},()=>null);
+        for(let residue=0;residue<9;residue++){const state=states[residue];if(!state)continue;
+          for(let d=0;d<10;d++){const nr=(residue+d)%9,score=state.score+posScores[p][d];if(!next[nr]||score>next[nr].score)next[nr]={score,value:state.value+String(d)};}
+        }states=next;
       }
-      if(strategy.id==='mirror'){
-        const mirrored=[...last.slice(-digits)].map(d=>String(9-Number(d))).join('');
-        if(value===mirrored) score+=0.35;
-      }
-      // Desempate estable para que una misma base de datos produzca el mismo resultado.
-      score += (total-n)*1e-12;
-      if(score>bestRaw){bestRaw=score;best=value;bestResidue=sum%9;}
+      for(let residue=0;residue<9;residue++){const state=states[residue];if(!state)continue;const score=state.score+(st.residueCounts[residue]/Math.max(1,history.length))*0.7;if(score>bestRaw){bestRaw=score;best=state.value;bestResidue=residue;}}
     }
-    const points=Math.max(0,Math.min(100,Math.round((bestRaw/(digits*1.8))*100)));
-    return {value:best,points,residue:bestResidue};
+    return {value:best,points:Math.max(0,Math.min(100,Math.round((bestRaw/(digits*1.8))*100))),residue:bestResidue};
   };
   const render = () => {
     if ($('radar5xPanel')) return;
@@ -121,32 +107,18 @@
     $('radar5xDraw').addEventListener('change',()=>{$('radar5xResults').innerHTML='';$('radar5xStatus').textContent='Sorteo cambiado. Ejecuta de nuevo el radar.';});
   };
   function run(){
-    const draw=$('radar5xDraw').value;
-    const digits=Number($('radar5xDigits').value);
-    const history=entriesFor(draw);
-    const status=$('radar5xStatus'),out=$('radar5xResults');
+    const button=$('radar5xRun'),draw=$('radar5xDraw').value,digits=Number($('radar5xDigits').value),history=entriesFor(draw),status=$('radar5xStatus'),out=$('radar5xResults');
     if(history.length<10){status.textContent=`Este sorteo tiene ${history.length} resultados válidos. Importa al menos 10 resultados de TRIS · ${draw} para ejecutar el análisis.`;out.innerHTML='';return;}
-    const candidates=STRATEGIES.map(strategy=>({...strategy,...buildCandidate(history,digits,strategy)}));
-    const now=new Date().toISOString();
-    const tracked=readArray(COMBO_KEY);
-    const fresh=candidates.map((c,i)=>({
-      id:`radar5x-${now}-${i}-${Math.random().toString(36).slice(2,7)}`,
-      gameId:'tris',gameLabel:'TRIS',draw,mode:`${digits} cifras`,value:c.value,
-      createdAt:now,strategy:`RADAR 5X · ${c.name}`,recordType:'experiment'
-    }));
+    button.disabled=true;button.textContent='Analizando historial…';status.textContent='Calculando cinco métodos…';out.innerHTML='';
     try{
-      localStorage.setItem(COMBO_KEY,JSON.stringify([...tracked,...fresh]));
-    }catch(err){
-      status.textContent='No se pudieron guardar las pruebas. No se modificó el historial de resultados. Libera espacio y vuelve a intentarlo.';
-      return;
-    }
-    out.innerHTML=`
-      <div style="overflow-x:auto;margin-top:14px"><table style="width:100%;border-collapse:collapse">
-        <thead><tr><th style="text-align:left;padding:8px">Estrategia</th><th style="padding:8px">Combinación</th><th style="padding:8px">PTS</th></tr></thead>
-        <tbody>${candidates.map(c=>`<tr><td style="padding:9px 6px"><b>${esc(c.name)}</b><br><small class="muted">${esc(c.note)}</small></td><td style="padding:9px 6px;text-align:center;font-weight:800;letter-spacing:2px">${esc(c.value)}</td><td style="padding:9px 6px;text-align:center">${c.points}</td></tr>`).join('')}</tbody>
-      </table></div>
-      <p class="muted">Se guardaron cinco pruebas experimentales en Centro de Aciertos. Al recargar NUMERIQ AI aparecerán para su seguimiento.</p>`;
-    status.textContent=`Análisis completado: ${history.length} resultados de TRIS · ${draw} analizados por separado.`;
+      const candidates=STRATEGIES.map(strategy=>({...strategy,...buildCandidate(history,digits,strategy)})),now=new Date().toISOString(),tracked=readArray(COMBO_KEY);
+      const fresh=candidates.map((c,i)=>({id:`radar5x-${now}-${i}-${Math.random().toString(36).slice(2,7)}`,gameId:'tris',gameLabel:'TRIS',draw,mode:`${digits} cifras`,value:c.value,createdAt:now,strategy:`RADAR 5X · ${c.name}`,recordType:'experiment',strategyFamily:'radar5x'}));
+      try{localStorage.setItem(COMBO_KEY,JSON.stringify([...tracked,...fresh]));}catch(err){status.textContent='No se pudieron guardar las cinco pruebas. El historial oficial no fue modificado.';return;}
+      out.innerHTML=`<div style="overflow-x:auto;margin-top:14px"><table style="width:100%;border-collapse:collapse"><thead><tr><th style="text-align:left;padding:8px">Estrategia</th><th style="padding:8px">Combinación</th><th style="padding:8px">PTS</th></tr></thead><tbody>${candidates.map(c=>`<tr><td style="padding:9px 6px"><b>${esc(c.name)}</b><br><small class="muted">${esc(c.note)}</small></td><td style="padding:9px 6px;text-align:center;font-weight:800;letter-spacing:2px">${esc(c.value)}</td><td style="padding:9px 6px;text-align:center">${c.points}</td></tr>`).join('')}</tbody></table></div><p class="muted">Cinco pruebas guardadas en Centro de Aciertos como experimentales; no cuentan como jugadas reales.</p>`;
+      window.dispatchEvent(new CustomEvent('numeriq:combos-updated',{detail:{ids:fresh.map(c=>c.id)}}));
+      status.textContent=`Análisis completado: ${history.length} resultados de TRIS · ${draw} analizados por separado.`;
+    }catch(err){console.error('RADAR 5X:',err);status.textContent='Ocurrió un error al calcular el RADAR 5X. No se modificó el historial oficial.';out.innerHTML='<p class="muted">No se pudieron mostrar las combinaciones. Intenta de nuevo.</p>';}
+    finally{button.disabled=false;button.textContent='✦ Ejecutar las cinco estrategias';}
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',render,{once:true});else render();
 })();
