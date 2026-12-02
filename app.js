@@ -551,11 +551,10 @@ $('#generateBtn').onclick=()=>{
  const isPool18N=active.id==='melate'&&mode!=='Adicional';
  // Evita generar primero n combinaciones aleatorias que luego serían descartadas
  // por el generador de cobertura de Melate/Revancha/Revanchita.
- let out=[],coveragePanel='';
+ let out=[],coveragePanel='',poolRows=[];
  if(isPool18N){
-  const rows=generatePool18NStrategies();
-  out=rows.map(row=>row.value);
-  rows.forEach((row,i)=>tracked.push({id:`${now}-pool18n-${i}-${Math.random().toString(36).slice(2,6)}`,gameId:'melate',gameLabel:'MELATE',draw:'',mode:'Pool 18N',value:row.value,createdAt:now,strategy:row.name}));
+  poolRows=generatePool18NStrategies();
+  out=poolRows.map(row=>row.value);
   coveragePanel=`<section class="position-panel" style="grid-column:1/-1"><h3>RADAR 5X · Pool 18N</h3><p class="muted">Pool base: ${melatePool18N.map(n=>String(n).padStart(2,'0')).join(' · ')}. Cinco métodos independientes, guardados en Centro de Aciertos para medirlos por separado.</p><div class="freq-list">${rows.map(row=>`<span class="freq-chip"><b>${escapeHtml(row.name)}</b><small>${escapeHtml(row.description)}</small></span>`).join('')}</div><p class="muted">Métodos experimentales basados en el pool visible de la captura y el histórico cargado. No son probabilidades ni garantía de premio.</p></section>`;
  }else if(isCoverageGame){
   const rows=generateMelateCoverage(active.id,Math.min(n,30));
@@ -566,7 +565,8 @@ $('#generateBtn').onclick=()=>{
   out=Array.from({length:n},generateOne);
  }
  const now=new Date().toISOString();
- out.forEach(value=>tracked.push({id:`${now}-${Math.random().toString(36).slice(2,8)}`,gameId:active.id,gameLabel,draw,mode,value,createdAt:now}));
+ if(isPool18N)poolRows.forEach((row,i)=>tracked.push({id:`${now}-pool18n-${i}-${Math.random().toString(36).slice(2,6)}`,gameId:'melate',gameLabel:'MELATE',draw:'',mode:'Pool 18N',value:row.value,createdAt:now,strategy:row.name}));
+ else out.forEach(value=>tracked.push({id:`${now}-${Math.random().toString(36).slice(2,8)}`,gameId:active.id,gameLabel,draw,mode,value,createdAt:now}));
  let classified='';
  if(active.id==='tris'&&mode==='5 cifras'){
   const rows=trisStrategyRows(draw);
