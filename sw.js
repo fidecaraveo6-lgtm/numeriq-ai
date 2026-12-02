@@ -1,9 +1,9 @@
-const CACHE = 'numeriq-ai-v2-4-9-navfix';
+const CACHE = 'numeriq-ai-v2-4-10-radarperf';
 const ASSETS = [
   './',
   './index.html',
   './styles.css',
-  './app.js?v=2.4.9',
+  './app.js?v=2.4.10',
   './radar.js?v=1.1.0',
   './manual-entry.js?v=1.0.0',
   './manifest.json',
