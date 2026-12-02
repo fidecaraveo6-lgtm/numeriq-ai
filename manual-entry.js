@@ -18,7 +18,8 @@
     const anchor = document.querySelector('#latestResults')?.closest('.panel');
     if (!anchor) return;
     const panel = document.createElement('section');
-    panel.className = 'panel';
+    panel.className = 'panel page-section';
+    panel.dataset.page = 'results';
     panel.id = 'manualResultsPanel';
     panel.innerHTML = `
       <div class="panel-head"><div><div class="eyebrow">CAPTURA DIRECTA</div><h2>Registrar resultado manual</h2></div><span class="panel-icon">✎</span></div>
