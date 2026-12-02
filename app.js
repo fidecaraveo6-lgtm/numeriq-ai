@@ -428,6 +428,7 @@ function trisCrossRadar(){
 function backtestPool18N(values){
  const draws=values.map(v=>String(v).split(/[ ·,;\s]+/).map(Number).filter(n=>Number.isInteger(n)&&n>=1&&n<=56)).filter(a=>a.length===6&&new Set(a).size===6);
  const names=['EQUILIBRADA TOP GAUSS','RADAR DE FRECUENCIA','MAESTRA SNIPER','COBERTURA QUIRÚRGICA','REVANCHA DIRECTA'];
+ if(draws.length<21)return '<section class="position-panel"><h3>Backtest cronológico · Pool 18N</h3><p class="muted">Hay '+draws.length+' resultados válidos de Melate. Se necesitan al menos 21 para comenzar una evaluación cronológica sin usar el resultado evaluado en el entrenamiento. Importa más histórico para habilitar la comparación.</p></section>';
  const stats=names.map(name=>({name,tested:0,hits:0,threePlus:0,exact:0}));let poolHits=0,poolTests=0;
  for(let i=20;i<draws.length;i++){
   const history=draws.slice(Math.max(0,i-100),i),actual=new Set(draws[i]);
