@@ -1,4 +1,4 @@
-const CACHE = 'numeriq-ai-v2-4-18-radar-melate-mount';
+const CACHE = 'numeriq-ai-v2-4-19-radar-melate-static';
 const ASSETS = [
   './',
   './index.html',
@@ -7,7 +7,7 @@ const ASSETS = [
   './radar.js?v=1.3.1',
   './manual-entry.js?v=1.0.0',
   './lab-engines.js?v=1.0.0',
-  './radar-melate.js?v=1.0.1',
+  './radar-melate.js?v=1.0.2',
   './manifest.json',
   './icon.svg',
   './icon-192.png',
