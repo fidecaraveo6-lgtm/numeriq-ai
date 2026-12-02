@@ -100,14 +100,14 @@
       </div>
       <button type="button" class="primary-btn" id="radar5xRun">✦ Ejecutar las cinco estrategias</button>
       <div id="radar5xStatus" class="status" aria-live="polite">Selecciona un sorteo para comenzar.</div>
-      <div id="radar5xResults"></div>
+      <div id="radar5xOutput"></div>
       <p class="muted" style="margin-top:12px">Las puntuaciones son índices comparativos internos, no porcentajes ni probabilidades. Para saber qué método sirve, debemos evaluarlo con resultados futuros que no se usaron para construir la combinación.</p>`;
     main.insertBefore(section,main.querySelector('footer')||null);
     $('radar5xRun').addEventListener('click',run);
-    $('radar5xDraw').addEventListener('change',()=>{$('radar5xResults').innerHTML='';$('radar5xStatus').textContent='Sorteo cambiado. Ejecuta de nuevo el radar.';});
+    $('radar5xDraw').addEventListener('change',()=>{$('radar5xOutput').innerHTML='';$('radar5xStatus').textContent='Sorteo cambiado. Ejecuta de nuevo el radar.';});
   };
   function run(){
-    const button=$('radar5xRun'),draw=$('radar5xDraw').value,digits=Number($('radar5xDigits').value),history=entriesFor(draw),status=$('radar5xStatus'),out=$('radar5xResults');
+    const button=$('radar5xRun'),draw=$('radar5xDraw').value,digits=Number($('radar5xDigits').value),history=entriesFor(draw),status=$('radar5xStatus'),out=$('radar5xOutput');
     if(history.length<10){status.textContent=`Este sorteo tiene ${history.length} resultados válidos. Importa al menos 10 resultados de TRIS · ${draw} para ejecutar el análisis.`;out.innerHTML='';return;}
     button.disabled=true;button.textContent='Analizando historial…';status.textContent='Calculando cinco métodos…';out.innerHTML='';
     try{
