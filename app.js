@@ -16,10 +16,11 @@ const key='numeriq_ai_data_v1', comboKey='numeriq_ai_combos_v1';
 let records=[];try{records=JSON.parse(localStorage.getItem(key)||'[]');if(!Array.isArray(records))records=[]}catch{}
 let tracked=[];try{tracked=JSON.parse(localStorage.getItem(comboKey)||'[]');if(!Array.isArray(tracked))tracked=[]}catch{}
 let active=null,deferredPrompt=null;const $=s=>document.querySelector(s);
-function persist(){
+function persist(recheckHits=false){
  const previousRecords=localStorage.getItem(key),previousCombos=localStorage.getItem(comboKey);
  try{
-  updateTrackedHits();
+  // Auditar aciertos solo cuando cambia el historial oficial, nunca al generar o marcar jugadas.
+  if(recheckHits)updateTrackedHits();
   localStorage.setItem(key,JSON.stringify(records));
   localStorage.setItem(comboKey,JSON.stringify(tracked));
   renderAll();return true;
@@ -197,7 +198,7 @@ function saveZodiacResult(){
  if(duplicate){if(status)status.textContent='Ese mismo resultado ya está registrado para esa fecha.';return}
  const record={gameId:'zodiaco',draw:'',mode:'Número + signo',values:[value],entries:[{value,date,importedAt:new Date().toISOString()}],name:'ZODIACO',gameLabel:'ZODIACO · Registro manual',count:1,file:'Registro manual ZODIACO',date};
  records.push(record);
- if(!persist()){records.pop();if(status)status.textContent='No se pudo guardar. Tus datos anteriores se conservaron.';return}
+ if(!persist(true)){records.pop();if(status)status.textContent='No se pudo guardar. Tus datos anteriores se conservaron.';return}
  if(status)status.textContent=`Resultado guardado: ${value} · ${date}`;
  $('#zodiacResultNumber').value='';
 }
@@ -284,7 +285,7 @@ if(!hasPositionCols)for(const row of data){const date=dateIndex>=0?String(row[da
  const previousRecords=records;records=records.slice();
  for(const [k,items] of grouped){const [gameId,draw,mode]=k.split('|'),g=games.find(x=>x.id===gameId);const entries=items.map(x=>({value:x.value,date:x.date,...(x.contest?{contest:x.contest}:{}),importedAt:new Date().toISOString()}));records.push({gameId,draw,mode,values:entries.map(x=>x.value),entries,name:g?.name||gameId,gameLabel:gameId==='tris'?`TRIS · ${draw}`:gameId==='chispazo'?`CHISPAZO · ${draw}`:g?.name||gameId,count:entries.length,file:fileName,date:items.map(x=>x.date).filter(Boolean).sort((a,b)=>dateRank(a)-dateRank(b)).at(-1)||new Date().toLocaleDateString('es-MX')})}
  const oldRecords=previousRecords,oldTracked=tracked.map(c=>({...c}));
- if(!persist()){
+ if(!persist(true)){
   records=oldRecords;
   tracked=oldTracked;
   throw Error('No se pudieron guardar los resultados importados. Tus datos anteriores se conservaron; descarga un respaldo y libera espacio antes de volver a intentarlo.');
@@ -410,7 +411,7 @@ async function syncOfficialTris(){
    record.date=entries.map(e=>e.date).filter(Boolean).sort((a,b)=>dateRank(a)-dateRank(b)).at(-1)||record.date;
   }
   // persist() recalcula y guarda el Centro de Aciertos dentro del mismo guardado protegido.
-  if(!persist()){
+  if(!persist(true)){
    records=beforeRecords;tracked=beforeTracked;
    throw new Error('No se pudieron guardar los resultados en este dispositivo. El historial anterior se conservó; libera espacio y vuelve a intentarlo.');
   }
@@ -949,7 +950,7 @@ function updateTrackedHits(){
 $('#syncTrisBtn')?.addEventListener('click',syncOfficialTris);
 $('#importGame').addEventListener('change',()=>{$('#importDrawWrap').hidden=!['tris','chispazo'].includes($('#importGame').value);$('#importDrawLabel').textContent=$('#importGame').value==='chispazo'?'Sorteo Chispazo del archivo':'Sorteo TRIS del archivo';$('#importDraw').innerHTML=($('#importGame').value==='chispazo'?chispazoDraws:trisDraws).map(m=>`<option>${m}</option>`).join('')});
 $('#csvFile').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{const rows=parseCSV(await f.text());importRows(rows,f.name,$('#importGame').value,$('#importDraw').value)}catch(err){$('#importStatus').textContent=`No se pudo procesar el CSV: ${err.message}`}e.target.value=''});
-$('#clearBtn').onclick=()=>{if(confirm('¿Borrar todos los registros históricos importados guardados en este dispositivo? Las combinaciones guardadas no se borrarán.')){const previousRecords=records;records=[];if(!persist()){records=previousRecords;$('#importStatus').textContent='No se pudo borrar el historial porque no fue posible guardar el cambio. Tus datos anteriores se conservaron.';return}$('#importStatus').textContent='Historial importado borrado.'}};
+$('#clearBtn').onclick=()=>{if(confirm('¿Borrar todos los registros históricos importados guardados en este dispositivo? Las combinaciones guardadas no se borrarán.')){const previousRecords=records;records=[];if(!persist(true)){records=previousRecords;$('#importStatus').textContent='No se pudo borrar el historial porque no fue posible guardar el cambio. Tus datos anteriores se conservaron.';return}$('#importStatus').textContent='Historial importado borrado.'}};
 const backupBox=document.createElement('section');backupBox.className='position-panel';backupBox.style.margin='18px auto';backupBox.style.maxWidth='1100px';backupBox.innerHTML='<h3>Respaldo y protección de datos</h3><p class="muted">Descarga una copia de tus historiales y combinaciones antes de actualizar NUMERIQ AI. Restaurar combina los datos del respaldo con los actuales; no borra lo que ya tienes.</p><div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><button type="button" id="backupExportBtn">Descargar respaldo</button><button type="button" id="backupImportBtn">Elegir respaldo JSON</button><button type="button" id="storageProtectBtn">Proteger almacenamiento</button><button type="button" id="storageCheckBtn">Revisar espacio</button><label for="backupFile" style="display:block;width:100%;font-weight:600;margin-top:8px">O selecciona aquí tu archivo JSON:</label><input type="file" id="backupFile" accept=".json,application/json" style="display:block;max-width:100%;padding:8px;border:1px solid var(--border,#888);border-radius:8px"></div><p id="importStatus" class="muted" aria-live="polite">Aún no se ha seleccionado ningún respaldo.</p><p id="storageHealthStatus" class="muted" aria-live="polite">El almacenamiento del navegador puede tener límites; conserva una copia externa.</p>';
 document.body.appendChild(backupBox);
 $('#backupExportBtn').addEventListener('click',exportBackup);
