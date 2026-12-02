@@ -290,11 +290,30 @@ function renderCombos(){
  const exact=tracked.filter(c=>c.hit?.exact).length;
  const partial=tracked.filter(c=>c.hit&&!c.hit.exact).length;
  const pending=tracked.length-exact-partial;
- const grouped={};
- tracked.filter(c=>c.strategy).forEach(c=>{const k=c.strategy;grouped[k]??={total:0,exact:0,partial:0};grouped[k].total++;if(c.hit?.exact)grouped[k].exact++;else if(c.hit)grouped[k].partial++});
- const strategyRows=Object.entries(grouped).map(([name,v])=>`<tr><td>${escapeHtml(name)}</td><td>${v.total}</td><td>${v.exact}</td><td>${v.partial}</td></tr>`).join('');
- const summary=`<section class="position-panel"><h3>Auditoría de combinaciones</h3><p class="muted">Seguimiento de jugadas guardadas y resultados posteriores disponibles en el historial.</p><div class="freq-grid"><div class="freq-card"><b>Jugadas registradas</b><p>${tracked.length}</p></div><div class="freq-card"><b>Coincidencias exactas</b><p>${exact}</p></div><div class="freq-card"><b>Coincidencias parciales</b><p>${partial}</p></div><div class="freq-card"><b>Sin resultado posterior</b><p>${pending}</p></div></div>${strategyRows?`<h4>Rendimiento por estrategia TRIS</h4><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th>Estrategia</th><th>Jugadas</th><th>Exactas</th><th>Parciales</th></tr></thead><tbody>${strategyRows}</tbody></table></div>`:''}<p class="muted">Las coincidencias parciales son solo métricas de comparación y no se contabilizan como premios. La auditoría depende de que los resultados posteriores estén cargados con fecha correcta.</p></section>`;
- box.innerHTML=summary+tracked.slice(-30).reverse().map(c=>{const hit=c.hit||null;return `<article class="track-row"><div><b>${escapeHtml(c.gameLabel)}${c.draw?` · ${escapeHtml(c.draw)}`:''}${c.strategy?` · ${escapeHtml(c.strategy)}`:''}</b><div class="track-value">${escapeHtml(c.value)}</div><small>${new Date(c.createdAt).toLocaleString('es-MX')}</small></div><div class="track-status">${hit?`<b>${hit.exact?'Coincidencia exacta':'Coincidencia parcial (sin premio)'}</b><small>${hit.matches} ${escapeHtml(hit.kind||'coincidencias')} · ${escapeHtml(hit.date||'')} · Resultado ${escapeHtml(hit.result||'')}</small>`:'<small>En seguimiento</small>'}</div></article>`}).join('');
+ const groupedStrategies={};
+ tracked.filter(c=>c.strategy).forEach(c=>{const k=c.strategy;groupedStrategies[k]??={total:0,exact:0,partial:0};groupedStrategies[k].total++;if(c.hit?.exact)groupedStrategies[k].exact++;else if(c.hit)groupedStrategies[k].partial++});
+ const strategyRows=Object.entries(groupedStrategies).map(([name,v])=>`<tr><td>${escapeHtml(name)}</td><td>${v.total}</td><td>${v.exact}</td><td>${v.partial}</td></tr>`).join('');
+ const summary=`<section class="position-panel"><h3>Auditoría general de combinaciones</h3><p class="muted">Resumen de todas las jugadas guardadas. Abre cada juego para consultar sus combinaciones por separado.</p><div class="freq-grid"><div class="freq-card"><b>Jugadas registradas</b><p>${tracked.length}</p></div><div class="freq-card"><b>Coincidencias exactas</b><p>${exact}</p></div><div class="freq-card"><b>Coincidencias parciales</b><p>${partial}</p></div><div class="freq-card"><b>En seguimiento</b><p>${pending}</p></div></div>${strategyRows?`<h4>Rendimiento por estrategia TRIS</h4><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th>Estrategia</th><th>Jugadas</th><th>Exactas</th><th>Parciales</th></tr></thead><tbody>${strategyRows}</tbody></table></div>`:''}<p class="muted">Las coincidencias parciales son métricas de comparación y no se contabilizan como premios. La auditoría depende de que los resultados posteriores estén cargados con fecha correcta.</p></section>`;
+ const gameOrder=['tris','chispazo','melate','revancha','revanchita','zodiaco'];
+ const gameNames={tris:'TRIS',chispazo:'CHISPAZO',melate:'MELATE',revancha:'REVANCHA',revanchita:'REVANCHITA',zodiaco:'ZODIACO'};
+ function counts(items){const e=items.filter(c=>c.hit?.exact).length,p=items.filter(c=>c.hit&&!c.hit.exact).length;return {total:items.length,exact:e,partial:p,pending:items.length-e-p}}
+ function counter(c){return `<span class="hit-count">${c.total} jugadas · ${c.exact} exactas · ${c.partial} parciales · ${c.pending} en seguimiento</span>`}
+ function renderRows(items){return items.slice().reverse().map(c=>{const hit=c.hit||null;const stamp=Number.isNaN(new Date(c.createdAt).getTime())?'':new Date(c.createdAt).toLocaleString('es-MX');return `<article class="track-row"><div class="track-main"><b>${escapeHtml(c.gameLabel||gameNames[c.gameId]||c.gameId)}${c.strategy?` · ${escapeHtml(c.strategy)}`:''}</b><div class="track-value">${escapeHtml(c.value)}</div><small>Generada: ${escapeHtml(stamp)}</small></div><div class="track-status">${hit?`<b class="${hit.exact?'hit-exact':'hit-partial'}">${hit.exact?'Coincidencia exacta':'Coincidencia parcial · sin premio'}</b><small>${hit.matches} ${escapeHtml(hit.kind||'coincidencias')} · ${escapeHtml(hit.date||'')} · Resultado ${escapeHtml(hit.result||'')}</small>`:'<b class="hit-pending">En seguimiento</b><small>Aún sin resultado posterior</small>'}</div></article>`}).join('')}
+ const gameSections=gameOrder.map(gameId=>{
+  const gameItems=tracked.filter(c=>c.gameId===gameId);if(!gameItems.length)return '';
+  const name=gameNames[gameId]||gameId.toUpperCase(),gameCount=counts(gameItems);
+  if(gameId==='tris'||gameId==='chispazo'){
+   const draws=gameId==='tris'?trisDraws:chispazoDraws;
+   const drawSections=draws.map(draw=>{const items=gameItems.filter(c=>(c.draw||'')===draw);if(!items.length)return '';return `<details class="hit-draw-group"><summary><span>${escapeHtml(draw)}</span>${counter(counts(items))}</summary><div class="hit-rows">${renderRows(items)}</div></details>`}).join('');
+   const unassigned=gameItems.filter(c=>!draws.includes(c.draw||''));
+   const extra=unassigned.length?`<details class="hit-draw-group"><summary><span>Sorteo sin clasificar</span>${counter(counts(unassigned))}</summary><div class="hit-rows">${renderRows(unassigned)}</div></details>`:'';
+   return `<details class="hit-game-group"><summary><span class="hit-game-name">${name}</span>${counter(gameCount)}</summary><div class="hit-subgroups">${drawSections}${extra}</div></details>`;
+  }
+  return `<details class="hit-game-group"><summary><span class="hit-game-name">${name}</span>${counter(gameCount)}</summary><div class="hit-rows">${renderRows(gameItems)}</div></details>`;
+ }).join('');
+ const otherItems=tracked.filter(c=>!gameOrder.includes(c.gameId));
+ const otherSection=otherItems.length?`<details class="hit-game-group"><summary><span class="hit-game-name">OTROS</span>${counter(counts(otherItems))}</summary><div class="hit-rows">${renderRows(otherItems)}</div></details>`:'';
+ box.innerHTML=summary+`<section class="hit-classification"><div class="hit-section-heading"><h3>Combinaciones clasificadas por juego</h3><p class="muted">Selecciona un juego y después el sorteo para consultar sus jugadas.</p></div>${gameSections}${otherSection}</section>`;
 }
 function renderAll(){
  renderHistory();
