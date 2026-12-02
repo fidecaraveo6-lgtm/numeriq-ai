@@ -608,12 +608,27 @@ $('#syncTrisBtn')?.addEventListener('click',syncOfficialTris);
 $('#importGame').addEventListener('change',()=>{$('#importDrawWrap').hidden=!['tris','chispazo'].includes($('#importGame').value);$('#importDrawLabel').textContent=$('#importGame').value==='chispazo'?'Sorteo Chispazo del archivo':'Sorteo TRIS del archivo';$('#importDraw').innerHTML=($('#importGame').value==='chispazo'?chispazoDraws:trisDraws).map(m=>`<option>${m}</option>`).join('')});
 $('#csvFile').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{const rows=parseCSV(await f.text());importRows(rows,f.name,$('#importGame').value,$('#importDraw').value)}catch(err){$('#importStatus').textContent=`No se pudo procesar el CSV: ${err.message}`}e.target.value=''});
 $('#clearBtn').onclick=()=>{if(confirm('¿Borrar todos los registros históricos importados guardados en este dispositivo? Las combinaciones guardadas no se borrarán.')){records=[];localStorage.setItem(key,'[]');renderAll();$('#importStatus').textContent='Historial importado borrado.'}};
-const backupBox=document.createElement('section');backupBox.className='position-panel';backupBox.style.margin='18px auto';backupBox.style.maxWidth='1100px';backupBox.innerHTML='<h3>Respaldo y protección de datos</h3><p class="muted">Descarga una copia de tus historiales y combinaciones antes de actualizar NUMERIQ AI. Restaurar combina los datos del respaldo con los actuales; no borra lo que ya tienes.</p><div style="display:flex;gap:10px;flex-wrap:wrap"><button type="button" id="backupExportBtn">Descargar respaldo</button><button type="button" id="backupImportBtn">Restaurar respaldo</button><button type="button" id="storageProtectBtn">Proteger almacenamiento</button><button type="button" id="storageCheckBtn">Revisar espacio</button><input type="file" id="backupFile" accept=".json,application/json" hidden></div><p id="storageHealthStatus" class="muted" aria-live="polite">El almacenamiento del navegador puede tener límites; conserva una copia externa.</p>';
-document.body.appendChild(backupBox);
+const backupBox=document.createElement('section');backupBox.className='position-panel page-section';backupBox.dataset.page='data';backupBox.style.margin='18px auto';backupBox.style.maxWidth='1100px';backupBox.innerHTML='<h3>Respaldo y protección de datos</h3><p class="muted">Descarga una copia de tus historiales y combinaciones antes de actualizar NUMERIQ AI. Restaurar combina los datos del respaldo con los actuales; no borra lo que ya tienes.</p><div style="display:flex;gap:10px;flex-wrap:wrap"><button type="button" id="backupExportBtn">Descargar respaldo</button><button type="button" id="backupImportBtn">Restaurar respaldo</button><button type="button" id="storageProtectBtn">Proteger almacenamiento</button><button type="button" id="storageCheckBtn">Revisar espacio</button><input type="file" id="backupFile" accept=".json,application/json" hidden></div><p id="storageHealthStatus" class="muted" aria-live="polite">El almacenamiento del navegador puede tener límites; conserva una copia externa.</p>';
+(document.querySelector('[data-page="data"]')||document.body).appendChild(backupBox);
 $('#backupExportBtn').addEventListener('click',exportBackup);
 $('#backupImportBtn').addEventListener('click',()=>$('#backupFile').click());
 $('#storageProtectBtn').addEventListener('click',requestPersistentStorage);
 $('#storageCheckBtn').addEventListener('click',checkStorageHealth);
 checkStorageHealth();
 $('#backupFile').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{await restoreBackup(f)}catch(err){$('#importStatus').textContent='No se pudo restaurar el respaldo: '+err.message}e.target.value=''});
+
+// Navegación por apartados: muestra una sola vista para evitar pantallas saturadas.
+(function initModuleNavigation(){
+ const menu=$('#sideMenu'),toggle=$('#menuToggle'),close=$('#menuClose'),scrim=$('#menuScrim');
+ if(!menu||!toggle||!scrim)return;
+ const pages=[...document.querySelectorAll('[data-page]')];
+ function setMenu(open){menu.classList.toggle('open',open);menu.setAttribute('aria-hidden',String(!open));toggle.setAttribute('aria-expanded',String(open));scrim.hidden=!open;document.body.classList.toggle('menu-open',open)}
+ function showPage(name){pages.forEach(el=>el.classList.toggle('page-active',el.dataset.page===name));document.querySelectorAll('[data-go]').forEach(el=>el.classList.toggle('active',el.dataset.go===name));setMenu(false);window.scrollTo({top:0,behavior:'smooth'});}
+ toggle.addEventListener('click',()=>setMenu(!menu.classList.contains('open')));
+ close?.addEventListener('click',()=>setMenu(false));scrim.addEventListener('click',()=>setMenu(false));
+ document.querySelectorAll('[data-go]').forEach(btn=>btn.addEventListener('click',()=>showPage(btn.dataset.go)));
+ document.addEventListener('keydown',e=>{if(e.key==='Escape')setMenu(false)});
+ showPage('home');
+})();
+
 renderAll();window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e;$('#installBtn').hidden=false});$('#installBtn').onclick=async()=>{if(deferredPrompt){deferredPrompt.prompt();await deferredPrompt.userChoice;deferredPrompt=null;$('#installBtn').hidden=true}};if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
