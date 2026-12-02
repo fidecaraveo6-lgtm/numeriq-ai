@@ -426,7 +426,7 @@ function trisCrossRadar(){
 }
 
 function backtestPool18N(values){
- const draws=values.map(v=>String(v).split(/[ ·,;\\s]+/).map(Number).filter(n=>Number.isInteger(n)&&n>=1&&n<=56)).filter(a=>a.length===6&&new Set(a).size===6);
+ const draws=values.map(v=>String(v).split(/[ ·,;\s]+/).map(Number).filter(n=>Number.isInteger(n)&&n>=1&&n<=56)).filter(a=>a.length===6&&new Set(a).size===6);
  const names=['EQUILIBRADA TOP GAUSS','RADAR DE FRECUENCIA','MAESTRA SNIPER','COBERTURA QUIRÚRGICA','REVANCHA DIRECTA'];
  const stats=names.map(name=>({name,tested:0,hits:0,threePlus:0,exact:0}));let poolHits=0,poolTests=0;
  for(let i=20;i<draws.length;i++){
@@ -455,7 +455,7 @@ function backtestPool18N(values){
 }
 
 function melateCrossRadar(){
- const parse=e=>String(e.value||'').split(/[ ·,;\\s]+/).map(Number).filter(n=>Number.isInteger(n)&&n>=1&&n<=56);
+ const parse=e=>String(e.value||'').split(/[ ·,;\s]+/).map(Number).filter(n=>Number.isInteger(n)&&n>=1&&n<=56);
  const dated=id=>allEntriesFor(id,'').filter(e=>dateRank(e.date)>0).map(e=>({...e,_rank:dateRank(e.date)})).sort((a,b)=>a._rank-b._rank);
  const melate=dated('melate'),revancha=dated('revancha'),revanchita=dated('revanchita');
  const counts=new Map(),samples=[];let tested=0,totalHits=0;
