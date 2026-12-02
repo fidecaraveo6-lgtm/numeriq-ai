@@ -455,6 +455,40 @@ function backtestPool18N(values){
  return `<section class="position-panel"><h3>Backtest cronológico · Pool 18N</h3><p class="muted">Cada prueba usa únicamente hasta 100 resultados anteriores para calcular frecuencias; el sorteo evaluado queda fuera del entrenamiento. Se necesitan al menos 21 resultados válidos.</p><div class="freq-grid"><div class="freq-card"><b>Sorteos probados</b><p>${poolTests}</p></div><div class="freq-card"><b>Aciertos del pool fijo</b><p>${poolTests?(poolHits/poolTests).toFixed(2):'—'} / 6 promedio</p></div><div class="freq-card"><b>Referencia aleatoria del pool</b><p>1.93 / 6 esperados</p></div></div><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th>Estrategia</th><th>Pruebas</th><th>Aciertos prom. / 6</th><th>Pruebas con 3+</th><th>6/6</th></tr></thead><tbody>${body}</tbody></table></div><p class="muted">Las estrategias se reconstruyen de forma determinista para que el backtest sea reproducible. Un resultado histórico mejor no garantiza ventaja futura; las probabilidades del sorteo permanecen iguales.</p></section>`;
 }
 
+
+function radar5xWalkForward(){
+ const parse=e=>String(e.value||'').split(/[ ·,;\\s]+/).map(Number).filter(n=>Number.isInteger(n)&&n>=1&&n<=56);
+ const dated=id=>allEntriesFor(id,'').map((e,i)=>({...e,_rank:dateRank(e.date),_order:i,_nums:parse(e)})).filter(e=>e._rank>0&&e._nums.length===6&&new Set(e._nums).size===6).sort((a,b)=>a._rank-b._rank||a._order-b._order);
+ const melate=dated('melate'),source=[...dated('revancha'),...dated('revanchita')].sort((a,b)=>a._rank-b._rank||a._order-b._order);
+ const windows=[10,20,50,100];
+ const result=windows.map(window=>{
+  let tests=0,radarHits=0,baseHits=0,radar3=0,base3=0,radarDist=Array(7).fill(0),baseDist=Array(7).fill(0);
+  for(const target of melate){
+   const priorSource=source.filter(e=>e._rank<target._rank).slice(-window);
+   const priorMelate=melate.filter(e=>e._rank<target._rank).slice(-window);
+   if(priorSource.length<window||priorMelate.length<window)continue;
+   const choose=history=>{
+    const freq=Array(57).fill(0);
+    history.forEach(e=>e._nums.forEach(n=>freq[n]++));
+    return Array.from({length:56},(_,i)=>i+1).sort((x,y)=>freq[y]-freq[x]||x-y).slice(0,6);
+   };
+   const actual=new Set(target._nums),radar=choose(priorSource),base=choose(priorMelate);
+   const rh=radar.filter(n=>actual.has(n)).length,bh=base.filter(n=>actual.has(n)).length;
+   tests++;radarHits+=rh;baseHits+=bh;radarDist[rh]++;baseDist[bh]++;
+   if(rh>=3)radar3++;if(bh>=3)base3++;
+  }
+  return {window,tests,radarAvg:tests?radarHits/tests:0,baseAvg:tests?baseHits/tests:0,radar3,base3,radarDist,baseDist};
+ });
+ return {windows:result,sourceCount:source.length,melateCount:melate.length};
+}
+function renderRadar5xLab(){
+ const box=$('#radar5xResults');if(!box)return;
+ const data=radar5xWalkForward();
+ const rows=data.windows.map(s=>`<tr><td>${s.window}</td><td>${s.tests}</td><td><b>${s.tests?s.radarAvg.toFixed(3):'—'}</b></td><td>${s.tests?s.baseAvg.toFixed(3):'—'}</td><td>${s.radar3}</td><td>${s.base3}</td></tr>`).join('');
+ const enough=data.windows.some(s=>s.tests>0);
+ box.innerHTML=`<div class="freq-grid"><div class="freq-card"><b>Melate válidos</b><p>${data.melateCount}</p></div><div class="freq-card"><b>Revancha + Revanchita válidos</b><p>${data.sourceCount}</p></div></div><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th>Ventana</th><th>Pruebas</th><th>RADAR 5X prom.</th><th>Frecuencia Melate prom.</th><th>RADAR 3+</th><th>Base 3+</th></tr></thead><tbody>${rows}</tbody></table></div><p class="muted">Método: para cada Melate se toman exclusivamente los últimos N sorteos de Revancha/Revanchita y los últimos N Melate con fecha estrictamente anterior. Se eligen los seis números más frecuentes; los empates favorecen al número menor. No se utiliza R7. Las pruebas sin N antecedentes completos se excluyen.</p>${enough?'':'<p class="muted">Aún no hay suficientes resultados fechados para ejecutar estas ventanas. Importa los tres históricos con sus fechas.</p>'}<p class="muted">Esta evaluación es descriptiva y exploratoria. Una diferencia histórica no implica mayor probabilidad en próximos sorteos.</p>`;
+}
+
 function melateCrossRadar(){
  const parse=e=>String(e.value||'').split(/[ ·,;\s]+/).map(Number).filter(n=>Number.isInteger(n)&&n>=1&&n<=56);
  const dated=id=>allEntriesFor(id,'').filter(e=>dateRank(e.date)>0).map(e=>({...e,_rank:dateRank(e.date)})).sort((a,b)=>a._rank-b._rank);
