@@ -71,7 +71,7 @@
   <article class="lab-card"><span>07</span><h3>Backtesting</h3><p>Pruebas cronológicas sin usar resultados futuros.</p><em>En diseño</em></article>
   <article class="lab-card"><span>08</span><h3>Buscador de secuencias</h3><p>Exploración de transiciones y pares históricos.</p><em>En diseño</em></article>
  </div>
- <section class="position-panel radar5x-panel"><h3>RADAR 5X · Revancha + Revanchita → Melate</h3><p class="muted">Motor experimental independiente. Compara cuatro ventanas históricas contra una referencia de frecuencia calculada únicamente con Melate. No modifica las estrategias actuales ni guarda cambios en tus resultados.</p><div id="radar5xResults"><p class="muted">Cargando evaluación histórica…</p></div></section>
+ <section class="position-panel radar5x-panel"><h3>EVALUACIÓN CRUZADA · REVANCHA + REVANCHITA → MELATE</h3><p class="muted">Módulo exclusivo de Melate. Usa los históricos de Revancha y Revanchita como fuente para generar una selección de seis números y la compara con la frecuencia histórica de Melate. No genera ni muestra combinaciones de cinco cifras de TRIS.</p><div id="radar5xResults"><p class="muted">Cargando evaluación histórica…</p></div></section>
   <p class="lab-note">Ningún método se considerará superior hasta compararlo con una referencia aleatoria y medir sus resultados fuera de muestra.</p>
 </section>
 <section class="panel page-section" data-page="compare">
@@ -99,11 +99,11 @@
   <div id="statsPane" hidden><div id="statsContent" class="stats-content"></div></div>
  </section>
 </div>
-<script src="app.js?v=2.4.14"></script>
+<script src="app.js?v=2.4.15"></script>
 <script>
 (()=>{const clean=()=>{const root=document.getElementById('latestResults');if(!root)return;root.querySelectorAll('.latest-card').forEach(card=>{const heading=card.querySelector('h3')?.textContent||'';if(/CHISPAZO\\s*[·-]\\s*Historial anterior/i.test(heading))card.remove();});};const start=()=>{const root=document.getElementById('latestResults');if(!root)return;clean();new MutationObserver(clean).observe(root,{childList:true,subtree:true});};if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();})();
 </script>
 <script src="manual-entry.js?v=1.0.0"></script>
-<script src="radar.js?v=1.3.0"></script>
+<script src="radar.js?v=1.3.1"></script>
 <script src="lab-engines.js?v=1.0.0"></script>
 </body></html>
