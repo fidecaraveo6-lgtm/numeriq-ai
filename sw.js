@@ -1,11 +1,12 @@
-const CACHE = 'numeriq-ai-v2-4-14-comparator';
+const CACHE = 'numeriq-ai-v2-4-15-lab';
 const ASSETS = [
   './',
   './index.html',
   './styles.css',
-  './app.js?v=2.4.14',
+  './app.js?v=2.4.15',
   './radar.js?v=1.3.0',
   './manual-entry.js?v=1.0.0',
+  './lab-engines.js?v=1.0.0',
   './manifest.json',
   './icon.svg',
   './icon-192.png',
