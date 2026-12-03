@@ -568,7 +568,8 @@ function renderStrategyComparator(){
 }
 function renderAll(){
  renderHistory();
- renderRadar5xLab();
+ // RADAR 5X requiere backtesting sobre varios historiales. Se calcula al abrir
+ // el Laboratorio, no durante cada importación, guardado o actualización del Centro.
  renderLatestResults();
  renderCombos();
  renderStrategyComparator();
@@ -1007,7 +1008,7 @@ $('#backupFile').addEventListener('change',async e=>{
  const menu=$('#sideMenu'),toggle=$('#menuToggle'),close=$('#menuClose'),scrim=$('#menuScrim');
  if(!menu||!toggle||!scrim)return;
  function setMenu(open){menu.classList.toggle('open',open);menu.setAttribute('aria-hidden',String(!open));toggle.setAttribute('aria-expanded',String(open));scrim.hidden=!open;document.body.classList.toggle('menu-open',open)}
- function showPage(name){document.querySelectorAll('[data-page]').forEach(el=>el.classList.toggle('page-active',el.dataset.page===name));document.querySelectorAll('[data-go]').forEach(el=>el.classList.toggle('active',el.dataset.go===name));setMenu(false);window.scrollTo({top:0,behavior:'smooth'});}
+ function showPage(name){document.querySelectorAll('[data-page]').forEach(el=>el.classList.toggle('page-active',el.dataset.page===name));document.querySelectorAll('[data-go]').forEach(el=>el.classList.toggle('active',el.dataset.go===name));setMenu(false);window.scrollTo({top:0,behavior:'smooth'});if(name==='lab')renderRadar5xLab();}
  toggle.addEventListener('click',()=>setMenu(!menu.classList.contains('open')));
  close?.addEventListener('click',()=>setMenu(false));scrim.addEventListener('click',()=>setMenu(false));
  document.querySelectorAll('[data-go]').forEach(btn=>btn.addEventListener('click',()=>showPage(btn.dataset.go)));
