@@ -520,13 +520,33 @@ function trisCandidatesFromHistory(history,count=1,digits=5,windowSize=30){
  }
  return [...new Set(out)];
 }
+function trisStrategyDefinitions(draw,history){
+ const matrix=Array.from({length:5},()=>Array(10).fill(0));
+ const lastSeen=Array.from({length:5},()=>Array(10).fill(history.length+1));
+ history.forEach((value,idx)=>String(value).split('').forEach((digit,pos)=>{
+  matrix[pos][Number(digit)]+=Math.pow(.985,history.length-1-idx);
+  lastSeen[pos][Number(digit)]=history.length-idx;
+ }));
+ return [
+  ['E-FALTANTE',(pos,digit)=>1+lastSeen[pos][digit]*.20],
+  ['A-ATRASADO',(pos,digit)=>1+Math.min(lastSeen[pos][digit],35)*.28],
+  ['C-CALIENTE',(pos,digit)=>1+matrix[pos][digit]*.85],
+  ['F-FRÍO',(pos,digit)=>1+1/(1+matrix[pos][digit])*8],
+  ['M-COMÚN',(pos,digit)=>1+matrix[pos][digit]*.55+Math.min(lastSeen[pos][digit],15)*.05],
+  ['H1-EAC',(pos,digit)=>1+matrix[pos][digit]*.35+lastSeen[pos][digit]*.10],
+  ['H2-ACP',(pos,digit)=>1+matrix[pos][digit]*.25+(digit===Number(String((pos+draw.length)%10))?1.5:0)],
+  ['H3-ESCALERA',(pos,digit)=>1+matrix[pos][digit]*.25+((digit+pos)%3===0?2:0)],
+  ['SNIPER ATRASADO',(pos,digit)=>1+Math.min(lastSeen[pos][digit],25)*.18+1/(1+matrix[pos][digit])*4],
+  ['SNIPER POOL',(pos,digit)=>1+matrix[pos][digit]*.45+Math.min(lastSeen[pos][digit],20)*.08]
+ ];
+}
 function trisBestFromHistory(history,windowSize=30){
  return trisCandidatesFromHistory(history,1,5,windowSize)[0]||'00000';
 }
 function backtestTris(values){
  // Auditoría cronológica individual de las diez estrategias originales.
  // Cada objetivo se predice solo con los 30 resultados previos del mismo sorteo.
- const rows=values.map(v=>String(v).replace(/\\D/g,'')).filter(v=>v.length===5);
+ const rows=values.map(v=>String(v).replace(/\D/g,'')).filter(v=>v.length===5);
  if(rows.length<61)return `<div class="position-panel"><h3>Auditoría individual de estrategias TRIS</h3><p class="muted">Se necesitan al menos 61 resultados válidos; hay ${rows.length}.</p></div>`;
  const names=['E-FALTANTE','A-ATRASADO','C-CALIENTE','F-FRÍO','M-COMÚN','H1-EAC','H2-ACP','H3-ESCALERA','SNIPER ATRASADO','SNIPER POOL'];
  const stats=names.map(name=>({name,tested:0,exact:0,positional:0,unordered:0,ge2:0,ge3:0,ge4:0}));
@@ -547,29 +567,15 @@ function backtestTris(values){
  // Se empieza en 60 para conservar el mismo punto de inicio de la prueba anterior.
  for(let i=60;i<rows.length;i++){
   const history=rows.slice(Math.max(0,i-30),i),actual=rows[i];
-  const matrix=Array.from({length:5},()=>Array(10).fill(0));
-  const lastSeen=Array.from({length:5},()=>Array(10).fill(history.length+1));
-  history.forEach((value,idx)=>value.split('').forEach((digit,pos)=>{
-   matrix[pos][Number(digit)]+=Math.pow(.985,history.length-1-idx);
-   lastSeen[pos][Number(digit)]=history.length-idx;
-  }));
-  const fns=[
-   (p,d)=>1+lastSeen[p][d]*.20,
-   (p,d)=>1+Math.min(lastSeen[p][d],35)*.28,
-   (p,d)=>1+matrix[p][d]*.85,
-   (p,d)=>1+1/(1+matrix[p][d])*8,
-   (p,d)=>1+matrix[p][d]*.55+Math.min(lastSeen[p][d],15)*.05,
-   (p,d)=>1+matrix[p][d]*.35+lastSeen[p][d]*.10,
-   (p,d)=>1+matrix[p][d]*.25+(d===Number(String((p+selectedDraw().length)%10))?1.5:0),
-   (p,d)=>1+matrix[p][d]*.25+((d+p)%3===0?2:0),
-   (p,d)=>1+Math.min(lastSeen[p][d],25)*.18+1/(1+matrix[p][d])*4,
-   (p,d)=>1+matrix[p][d]*.45+Math.min(lastSeen[p][d],20)*.08
-  ];
-  fns.forEach((fn,index)=>{
-   // Elección determinista del dígito de mayor peso; empates al dígito menor.
-   const guess=Array.from({length:5},(_,p)=>{
+  const definitions=trisStrategyDefinitions(selectedDraw(),history);
+  definitions.forEach(([name,fn],index)=>{
+   // Se evalúa exactamente la misma regla determinista que usa el generador.
+   const guess=Array.from({length:5},(_,pos)=>{
     let best=0,bestWeight=-Infinity;
-    for(let d=0;d<10;d++){const w=fn(p,d);if(w>bestWeight){bestWeight=w;best=d}}
+    for(let digit=0;digit<10;digit++){
+     const weight=fn(pos,digit);
+     if(weight>bestWeight){bestWeight=weight;best=digit}
+    }
     return String(best);
    }).join('');
    compare(stats[index],guess,actual);
@@ -682,44 +688,22 @@ function generateOne(){
 }
 // Motor experimental de diez estrategias para TRIS: pondera frecuencia, recencia y ausencia por posición.
 function trisStrategyRows(draw){
- // Las diez estrategias originales se restauran, pero usan SOLO el historial
- // cronológico del sorteo elegido. No se incorporan resultados de Mediodía
- // ni de ningún otro horario al generar estrategias para Clásico.
- const entries=trisHistoryForDraw(draw);
- const matrix=Array.from({length:5},()=>Array(10).fill(0));
- entries.forEach((value,idx)=>value.split('').forEach((digit,pos)=>{
-  matrix[pos][Number(digit)]+=Math.pow(.985,entries.length-1-idx);
- }));
- const lastSeen=Array.from({length:5},()=>Array(10).fill(entries.length+1));
- entries.forEach((value,idx)=>value.split('').forEach((digit,pos)=>{
-  lastSeen[pos][Number(digit)]=entries.length-idx;
- }));
- const strategies=[
-  ['E-FALTANTE',(pos,digit)=>1+lastSeen[pos][digit]*.20],
-  ['A-ATRASADO',(pos,digit)=>1+Math.min(lastSeen[pos][digit],35)*.28],
-  ['C-CALIENTE',(pos,digit)=>1+matrix[pos][digit]*.85],
-  ['F-FRÍO',(pos,digit)=>1+1/(1+matrix[pos][digit])*8],
-  ['M-COMÚN',(pos,digit)=>1+matrix[pos][digit]*.55+Math.min(lastSeen[pos][digit],15)*.05],
-  ['H1-EAC',(pos,digit)=>1+matrix[pos][digit]*.35+lastSeen[pos][digit]*.10],
-  ['H2-ACP',(pos,digit)=>1+matrix[pos][digit]*.25+(digit===Number(String((pos+draw.length)%10))?1.5:0)],
-  ['H3-ESCALERA',(pos,digit)=>1+matrix[pos][digit]*.25+((digit+pos)%3===0?2:0)],
-  ['SNIPER ATRASADO',(pos,digit)=>1+Math.min(lastSeen[pos][digit],25)*.18+1/(1+matrix[pos][digit])*4],
-  ['SNIPER POOL',(pos,digit)=>1+matrix[pos][digit]*.45+Math.min(lastSeen[pos][digit],20)*.08]
- ];
- const used=new Set(),rows=[];
- for(const [name,weightFn] of strategies){
-  let value='';
-  for(let pos=0;pos<5;pos++){
-   const weights=Array.from({length:10},(_,digit)=>weightFn(pos,digit));
-   value+=String(weightedPick(weights));
-  }
-  for(let attempt=0;used.has(value)&&attempt<20;attempt++){
-   value=Array.from({length:5},(_,pos)=>String(weightedPick(Array.from({length:10},(_,digit)=>weightFn(pos,digit))))).join('');
-  }
-  used.add(value);
-  rows.push({name,value});
- }
- return rows;
+  // La generación y el backtesting comparten exactamente las mismas reglas.
+  // Se usa el historial de los últimos 30 resultados del sorteo seleccionado.
+  const history=trisHistoryForDraw(draw).slice(-30);
+  const strategies=trisStrategyDefinitions(draw,history);
+  return strategies.map(([name,weightFn])=>{
+   let value='';
+   for(let pos=0;pos<5;pos++){
+    let best=0,bestWeight=-Infinity;
+    for(let digit=0;digit<10;digit++){
+     const weight=weightFn(pos,digit);
+     if(weight>bestWeight){bestWeight=weight;best=digit}
+    }
+    value+=String(best);
+   }
+   return {name,value};
+  });
 }
 
 // Genera combinaciones de 6 números con cobertura y diversidad entre jugadas.
