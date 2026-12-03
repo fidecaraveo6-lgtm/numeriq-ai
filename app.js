@@ -846,8 +846,7 @@ function resultIsAfterCombo(combo,entry){
  return drawMinute>createdMinute;
 }
 function updateTrackedHits(){
- // Preparar y ordenar el historial una sola vez por juego/sorteo.
- // Antes se filtraba y ordenaba de nuevo el mismo historial para cada jugada.
+ // Preparar el historial una sola vez por juego/sorteo y ordenarlo cronológicamente.
  const entriesByKey=new Map();
  const keyFor=(gameId,draw)=>`${gameId}|${draw||''}`;
  for(const c of tracked){
@@ -855,15 +854,29 @@ function updateTrackedHits(){
   if(entriesByKey.has(key))continue;
   const entries=allEntriesFor(c.gameId,c.draw||'')
    .filter(e=>e.date&&dateRank(e.date)>0)
-   .map((e,index)=>({...e,_rank:dateRank(e.date),_day:entryDayKey(e.date),_index:index}));
+   .map((e,index)=>({...e,_rank:dateRank(e.date),_day:entryDayKey(e.date),_index:index}))
+   .filter(e=>e._day);
   entries.sort((a,b)=>a._rank-b._rank||a._index-b._index);
   entriesByKey.set(key,entries);
  }
  const checkedAt=new Date().toISOString();
  for(const c of tracked){
-  // El historial ya está ordenado; basta localizar el primer resultado posterior.
-  const entries=entriesByKey.get(keyFor(c.gameId,c.draw));
-  const next=entries?.find(e=>resultIsAfterCombo(c,e));
+  const entries=entriesByKey.get(keyFor(c.gameId,c.draw))||[];
+  const created=new Date(c.createdAt);
+  let next=null;
+  if(!Number.isNaN(created.getTime())&&entries.length){
+   const createdDay=localDayKey(created);
+   // Búsqueda binaria: saltar directamente al primer día igual o posterior
+   // al de creación, en vez de recorrer todo el histórico por cada combinación.
+   let lo=0,hi=entries.length;
+   while(lo<hi){
+    const mid=(lo+hi)>>1;
+    if(entries[mid]._day<createdDay)lo=mid+1;else hi=mid;
+   }
+   for(let i=lo;i<entries.length;i++){
+    if(resultIsAfterCombo(c,entries[i])){next=entries[i];break;}
+   }
+  }
   if(next){
    const m=matchCombo(c,next.value);
    c.hit={...m,date:next.date,result:next.value,exact:m.exact,checkedAt};
