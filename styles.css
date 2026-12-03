@@ -76,3 +76,6 @@ body.light-mode .drawer-links button.active{background:#f0f0e9}
 body.light-mode .game-card,body.light-mode .latest-card,body.light-mode .freq-card,body.light-mode .position-panel,body.light-mode .track-row,body.light-mode .lab-card{background:#f8f8fa}
 @media(max-width:650px){.app-shell{padding:0 14px}.topbar{height:64px}.brand-mark{width:40px;height:40px}.games-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.panel{padding:17px}.drawer-links button{min-height:57px}.bottom-bar{min-height:67px}}
 @media(min-width:900px){.side-drawer{width:340px}.app-view{max-width:1000px;margin:auto}}
+
+/* Tablas adaptables en pantallas pequeñas */
+.position-panel{max-width:100%;overflow-x:auto}.position-panel table,.lab-output table{width:100%;min-width:520px;border-collapse:collapse}.lab-output{max-width:100%;overflow-x:auto}.app-view,.panel{min-width:0;max-width:100%}body{overflow-x:hidden}
