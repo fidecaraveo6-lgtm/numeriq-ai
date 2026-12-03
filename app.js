@@ -278,7 +278,14 @@ if(!hasPositionCols)for(const row of data){const date=dateIndex>=0?String(row[da
  }
  if(!found.length)throw Error('No reconocí resultados. En un CSV mixto incluye columnas de juego, sorteo/modalidad y resultado, o encabezados como TRIS Mediodía, TRIS Extra, etc. Si el archivo contiene solo TRIS, selecciona TRIS y el sorteo. No se modificaron tus datos.');
  // Deduplicar dentro del archivo y contra el historial existente sin borrar datos anteriores.
- const seen=new Set(records.flatMap(r=>allEntriesFor(r.gameId,r.draw||'').map(e=>[r.gameId,r.draw||'',norm(e.date||''),String(e.value)].join('|'))));
+ // Deduplicación lineal: no llamar allEntriesFor() por cada grupo del historial,
+ // porque esa función vuelve a recorrer todos los registros y podía congelar móviles.
+ const seen=new Set();
+ for(const record of records){
+  const gameId=record?.gameId||'',draw=record?.draw||'';
+  const entries=Array.isArray(record?.entries)?record.entries:(record?.values||[]).map(value=>({value,date:record?.date||''}));
+  for(const entry of entries){if(entry&&entry.value!==undefined)seen.add([gameId,draw,norm(entry.date||''),String(entry.value)].join('|'));}
+ }
  const unique=[];for(const x of found){const k=[x.gameId,x.draw||'',norm(x.date||''),String(x.value)].join('|');if(seen.has(k))continue;seen.add(k);unique.push(x)}
  if(!unique.length)throw Error(`Se reconocieron ${found.length} filas, pero todas ya estaban importadas. No se duplicaron registros.`);
  const grouped=new Map();for(const r of unique){const k=[r.gameId,r.draw,r.mode].join('|');if(!grouped.has(k))grouped.set(k,[]);grouped.get(k).push(r)}
