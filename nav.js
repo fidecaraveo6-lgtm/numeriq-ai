@@ -22,11 +22,12 @@ function init(){
  const backup=document.querySelector('body > .position-panel');
  if(backup)backup.id='backupPanel';
  const views={};
- Object.keys(routes).forEach(k=>{const v=document.createElement('section');v.className='app-view';v.id='view-'+k;v.hidden=true;main.appendChild(v);views[k]=v;});
+ Object.keys(routes).filter(k=>!['results','pyramid'].includes(k)).forEach(k=>{const v=document.createElement('section');v.className='app-view';v.id='view-'+k;v.hidden=true;main.appendChild(v);views[k]=v;});
+ views.results=views.home;views.pyramid=views.lab;
  const move=(id,key)=>{const el=$(id);if(el)views[key].appendChild(el)};
  move('hero','home');move('homeSectionHead','home');move('resultsPanel','home');move('manualResultsPanel','home');
  move('forecastHead','forecast');move('games','forecast');
- move('resultsPanel','results'); // clone is not moved: route uses home shared panel via visibility routing
+ // Resultados reutiliza la tarjeta de resultados del Inicio; no se duplica ni se mueve.
  // The shared results panel stays in home and is toggled separately for the results route.
  move('numeriqLab','lab');move('radar5xPanel','radar');move('historyPanel','history');move('hitsPanel','hits');move('dataPanel','data');move('backupPanel','data');
  // A single physical panel can be shown from only one view; results route points to the home view.
@@ -42,12 +43,14 @@ function init(){
  const menuButton=document.createElement('button');menuButton.className='nav-toggle';menuButton.id='navToggle';menuButton.type='button';menuButton.setAttribute('aria-label','Abrir menú');menuButton.textContent='☰';
  const topbar=shell.querySelector('.topbar');topbar.insertBefore(menuButton,topbar.firstChild);
  const bottom=document.createElement('div');bottom.className='bottom-bar';bottom.innerHTML='<button type="button" id="bottomMenu"><span>☰</span><small>Menú</small></button><span>Juega responsable · Suerte 🍀</span><b class="bottom-mark">✣</b>';document.body.appendChild(bottom);
- const manualView=views.manual; // Manual panel is physically placed in home; move it into its dedicated view.
+ const manualView=views.manual; // Captura manual tiene pantalla propia.
  const manualPanel=$('manualResultsPanel');if(manualPanel)manualView.appendChild(manualPanel);
- const resultView=views.results;resultView.appendChild(results);
+ 
  function show(key){
   if(!routes[key])key='home';
-  Object.entries(views).forEach(([name,view])=>view.hidden=name!==key);
+  const actualView=(key==='results'?'home':key==='pyramid'?'lab':key);
+  Object.entries(views).forEach(([name,view])=>{if(name==='results'||name==='pyramid')return;view.hidden=name!==actualView;});
+  if(key==='results'){const hero=$('hero'),homeHead=$('homeSectionHead');if(hero)hero.hidden=true;if(homeHead)homeHead.hidden=true;}else{const hero=$('hero'),homeHead=$('homeSectionHead');if(hero)hero.hidden=false;if(homeHead)homeHead.hidden=false;}
   // Restore the one selected card inside the lab; pyramid opens its shape module directly.
   document.querySelectorAll('.drawer-links [data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===key));
   document.title='NUMERIQ AI · '+routes[key].title;
@@ -60,6 +63,7 @@ function init(){
    const labCards=$('labCards');if(labCards)labCards.querySelectorAll('.lab-card').forEach(card=>card.hidden=false);
    const output=$('labOutput');if(output){output.hidden=false;if(!$('labBack'))output.innerHTML='<p class="muted">Elige una herramienta para comenzar.</p>';}
   }
+  if(key==='manual'&&manualPanel)manualPanel.scrollIntoView({block:'start'});
   window.scrollTo({top:0,behavior:'instant'});
  }
  function openDrawer(){drawer.hidden=false;document.body.classList.add('drawer-open')}
