@@ -62,6 +62,9 @@ function init(){
  $('drawerClose').addEventListener('click',()=>{drawer.hidden=true;document.body.classList.remove('drawer-open');});
  $('drawerScrim').addEventListener('click',()=>{drawer.hidden=true;document.body.classList.remove('drawer-open');});
  drawer.querySelector('.drawer-links').addEventListener('click',e=>{const b=e.target.closest('[data-view]');if(b)show(b.dataset.view);});
+ // Al volver desde una herramienta del Laboratorio, restablecer todas las tarjetas.
+ // Esto evita que el filtro temporal de Pirámide deje ocultos los otros módulos.
+ $('labOutput')?.addEventListener('click',e=>{if(e.target.closest('#labBack')){$('labCards')?.querySelectorAll('.lab-card').forEach(card=>{card.hidden=false;});}});
  $('drawerTheme').addEventListener('click',()=>document.body.classList.toggle('light-mode'));
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!drawer.hidden){drawer.hidden=true;document.body.classList.remove('drawer-open');}});
  show('home');
