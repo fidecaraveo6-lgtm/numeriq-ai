@@ -956,8 +956,8 @@ function resultIsAfterCombo(combo,entry){
  return drawMinute>createdMinute;
 }
 function updateTrackedHits(){
- // Preparar y ordenar el historial una sola vez por juego/sorteo.
- // Antes se filtraba y ordenaba de nuevo el mismo historial para cada jugada.
+ // Indexar el historial una sola vez y buscar por día con búsqueda binaria.
+ // Evita recorrer miles de resultados y crear Intl.DateTimeFormat por combinación.
  const entriesByKey=new Map();
  const keyFor=(gameId,draw)=>`${gameId}|${draw||''}`;
  for(const c of tracked){
@@ -965,15 +965,34 @@ function updateTrackedHits(){
   if(entriesByKey.has(key))continue;
   const entries=allEntriesFor(c.gameId,c.draw||'')
    .filter(e=>e.date&&dateRank(e.date)>0)
-   .map((e,index)=>({...e,_rank:dateRank(e.date),_day:entryDayKey(e.date),_index:index}));
-  entries.sort((a,b)=>a._rank-b._rank||a._index-b._index);
+   .map((e,index)=>({...e,_rank:dateRank(e.date),_day:entryDayKey(e.date),_index:index}))
+   .filter(e=>e._day);
+  entries.sort((a,b)=>a._day.localeCompare(b._day)||a._rank-b._rank||a._index-b._index);
   entriesByKey.set(key,entries);
  }
  const checkedAt=new Date().toISOString();
+ const dayCache=new Map(),minuteCache=new Map();
  for(const c of tracked){
-  // El historial ya está ordenado; basta localizar el primer resultado posterior.
   const entries=entriesByKey.get(keyFor(c.gameId,c.draw));
-  const next=entries?.find(e=>resultIsAfterCombo(c,e));
+  if(!entries?.length){delete c.hit;continue}
+  const created=new Date(c.createdAt);
+  if(Number.isNaN(created.getTime())){delete c.hit;continue}
+  let createdDay=dayCache.get(c.createdAt),createdMinute=minuteCache.get(c.createdAt);
+  if(!createdDay){
+   const parts=zonedDateParts(created);
+   createdDay=`${parts.year}-${parts.month}-${parts.day}`;
+   createdMinute=Number(parts.hour)*60+Number(parts.minute);
+   dayCache.set(c.createdAt,createdDay);minuteCache.set(c.createdAt,createdMinute);
+  }
+  // Primer resultado del mismo día o de un día posterior.
+  let lo=0,hi=entries.length;
+  while(lo<hi){const mid=(lo+hi)>>1;if(entries[mid]._day<createdDay)lo=mid+1;else hi=mid}
+  let next=null;
+  if(lo<entries.length&&entries[lo]._day===createdDay){
+   const drawMinute=scheduledDrawMinute(c.gameId,c.draw||'');
+   if(drawMinute!==null&&drawMinute>createdMinute)next=entries[lo];
+   else {while(lo<entries.length&&entries[lo]._day===createdDay)lo++;if(lo<entries.length)next=entries[lo]}
+  }else if(lo<entries.length)next=entries[lo];
   if(next){
    const m=matchCombo(c,next.value);
    c.hit={...m,date:next.date,result:next.value,exact:m.exact,checkedAt};
@@ -1008,7 +1027,7 @@ $('#backupFile').addEventListener('change',async e=>{
  const menu=$('#sideMenu'),toggle=$('#menuToggle'),close=$('#menuClose'),scrim=$('#menuScrim');
  if(!menu||!toggle||!scrim)return;
  function setMenu(open){menu.classList.toggle('open',open);menu.setAttribute('aria-hidden',String(!open));toggle.setAttribute('aria-expanded',String(open));scrim.hidden=!open;document.body.classList.toggle('menu-open',open)}
- function showPage(name){document.querySelectorAll('[data-page]').forEach(el=>el.classList.toggle('page-active',el.dataset.page===name));document.querySelectorAll('[data-go]').forEach(el=>el.classList.toggle('active',el.dataset.go===name));setMenu(false);window.scrollTo({top:0,behavior:'smooth'});if(name==='lab')renderRadar5xLab();}
+ function showPage(name){document.querySelectorAll('[data-page]').forEach(el=>el.classList.toggle('page-active',el.dataset.page===name));document.querySelectorAll('[data-go]').forEach(el=>el.classList.toggle('active',el.dataset.go===name));setMenu(false);window.scrollTo({top:0,behavior:'smooth'});if(name==='lab'){renderRadar5xLab();window.renderRadarMelate?.();}}
  toggle.addEventListener('click',()=>setMenu(!menu.classList.contains('open')));
  close?.addEventListener('click',()=>setMenu(false));scrim.addEventListener('click',()=>setMenu(false));
  document.querySelectorAll('[data-go]').forEach(btn=>btn.addEventListener('click',()=>showPage(btn.dataset.go)));
