@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#101a2b"><meta name="description" content="NUMERIQ AI - análisis estadístico de sorteos">
 <link rel="manifest" href="manifest.json"><link rel="icon" href="icon.svg">
-<title>NUMERIQ AI</title><link rel="stylesheet" href="styles.css?v=2.4.8">
+<title>NUMERIQ AI</title><link rel="stylesheet" href="styles.css?v=2.4.9">
 </head>
 <body>
 <div class="app-shell">
@@ -19,7 +19,7 @@
   <p>Explora historiales, analiza frecuencias y crea combinaciones para tus sorteos favoritos.</p>
   <div class="hero-stats"><div><b id="drawCount">0</b><small>REGISTROS IMPORTADOS</small></div><div><b>6</b><small>MÓDULOS DE SORTEO</small></div><div><b>24/7</b><small>ANÁLISIS LOCAL</small></div></div>
 </section>
-<section class="section-head"><div><div class="eyebrow">PLATAFORMA</div><h2>Tus sorteos</h2></div><span class="tag">VERSIÓN 2.4.8 · INTERFAZ AZUL · RADAR PREDICTIVO 5X</span></section>
+<section class="section-head"><div><div class="eyebrow">PLATAFORMA</div><h2>Tus sorteos</h2></div><span class="tag">VERSIÓN 2.4.9 · INTERFAZ AZUL · RADAR PREDICTIVO 5X</span></section>
 <section class="games-grid" id="games"></section>
 <section class="panel" id="dataPanel">
  <div class="panel-head"><div><div class="eyebrow">HERRAMIENTAS</div><h2>Centro de datos</h2></div><span class="panel-icon">⌁</span></div>
@@ -65,13 +65,13 @@
   <div id="statsPane" hidden><div id="statsContent" class="stats-content"></div></div>
  </section>
 </div>
-<script src="app.js?v=2.4.8"></script>
+<script src="app.js?v=2.4.9"></script>
 <script>
 (()=>{const clean=()=>{const root=document.getElementById('latestResults');if(!root)return;root.querySelectorAll('.latest-card').forEach(card=>{const heading=card.querySelector('h3')?.textContent||'';if(/CHISPAZO\\s*[·-]\\s*Historial anterior/i.test(heading))card.remove();});};const start=()=>{const root=document.getElementById('latestResults');if(!root)return;clean();new MutationObserver(clean).observe(root,{childList:true,subtree:true});};if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();})();
 </script>
 <script src="manual-entry.js?v=1.0.0"></script>
 <script src="radar.js?v=1.0.0"></script>
 <script src="radar-melate.js?v=1.0.0"></script>
-<script src="lab.js?v=1.0.0"></script>
+<script src="lab.js?v=2.4.9"></script>
 <script src="nav.js?v=2.0.2"></script>
 </body></html>
