@@ -4,13 +4,13 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#101a2b"><meta name="description" content="NUMERIQ AI - análisis estadístico de sorteos">
 <link rel="manifest" href="manifest.json"><link rel="icon" href="icon.svg">
-<title>NUMERIQ AI</title><link rel="stylesheet" href="styles.css">
+<title>NUMERIQ AI</title><link rel="stylesheet" href="styles.css?v=2.4.9">
 </head>
 <body>
 <div class="app-shell">
 <header class="topbar">
   <div class="brand"><div class="brand-mark">N<span>✦</span></div><div><strong>NUMERIQ <em>AI</em></strong><small>ADVANCED LOTTERY INTELLIGENCE</small></div></div>
-  <button class="icon-btn" id="installBtn" title="Instalar aplicación" hidden>↓</button>
+  <div class="top-actions"><details class="main-menu" id="mainMenu"><summary aria-label="Abrir menú principal">☰ <span>MENÚ</span></summary><nav class="menu-list" aria-label="Navegación principal"><button data-target="games">Pronóstico y sorteos</button><button data-target="resultsPanel">Resultados anteriores</button><button data-target="radar5xPanel">Radar Predictivo 5X</button><button data-target="manualResultsPanel">Captura manual de resultados</button><button data-target="dataPanel">Importar y respaldar datos</button><button data-target="numeriqLab">Laboratorio de análisis</button><button data-lab-target="engines">Motores estadísticos</button><button data-lab-target="radar">Radar posicional</button><button data-lab-target="pairs">Pares y secuencias</button><button data-lab-target="filters">Generador con filtros</button><button data-lab-target="shapes">Pirámide, estrella y cruz</button><button data-lab-target="permutations">Permutaciones</button><button data-lab-target="backtest">Backtesting</button><button data-lab-target="sequences">Buscador de secuencias</button><button data-target="historyPanel">Historial</button><button data-target="hitsPanel">Centro de Aciertos</button></nav></details><button class="icon-btn" id="installBtn" title="Instalar aplicación" hidden>↓</button></div>
 </header>
 <main>
 <section class="hero">
@@ -19,27 +19,28 @@
   <p>Explora historiales, analiza frecuencias y crea combinaciones para tus sorteos favoritos.</p>
   <div class="hero-stats"><div><b id="drawCount">0</b><small>REGISTROS IMPORTADOS</small></div><div><b>6</b><small>MÓDULOS DE SORTEO</small></div><div><b>24/7</b><small>ANÁLISIS LOCAL</small></div></div>
 </section>
-<section class="section-head"><div><div class="eyebrow">PLATAFORMA</div><h2>Tus sorteos</h2></div><span class="tag">VERSIÓN 2.1 · ANÁLISIS ESTADÍSTICO</span></section>
+<section class="section-head"><div><div class="eyebrow">PLATAFORMA</div><h2>Tus sorteos</h2></div><span class="tag">VERSIÓN 2.5.2 · MOTOR INTELIGENTE INTEGRADO</span></section>
 <section class="games-grid" id="games"></section>
-<section class="panel">
+<section class="panel" id="dataPanel">
  <div class="panel-head"><div><div class="eyebrow">HERRAMIENTAS</div><h2>Centro de datos</h2></div><span class="panel-icon">⌁</span></div>
  <p class="muted">Importa un CSV combinado para detectar varios juegos automáticamente o selecciona un juego para importar su archivo individual. TRIS conserva sus cinco sorteos por separado.</p>
  <div class="import-options"><label class="field-label" for="importGame">Tipo de archivo</label><select id="importGame"><option value="auto">Detectar automáticamente (CSV combinado)</option><option value="tris">TRIS</option><option value="melate">Melate</option><option value="revancha">Revancha</option><option value="revanchita">Revanchita</option><option value="chispazo">Chispazo</option><option value="zodiaco">Zodiaco</option></select><div id="importDrawWrap" hidden><label class="field-label" id="importDrawLabel" for="importDraw">Sorteo TRIS del archivo</label><select id="importDraw"><option>Mediodía</option><option>De las 3</option><option>De las 7</option><option>Clásico</option><option>Extra</option></select></div></div>
  <label class="upload-zone" for="csvFile"><span class="upload-icon">↑</span><b>Importar resultados CSV</b><small>Selecciona un archivo .csv de tu dispositivo</small><input id="csvFile" type="file" accept=".csv,text/csv"></label>
  <div id="importStatus" class="status" aria-live="polite">Todavía no has importado archivos.</div>
 </section>
-<section class="panel">
+<section class="panel" id="resultsPanel">
  <div class="panel-head"><div><div class="eyebrow">RESULTADOS</div><h2>Resultados anteriores</h2></div><span class="panel-icon">◷</span></div>
  <p class="muted">Consulta el último resultado guardado de cada juego y de cada modalidad TRIS. Actualiza TRIS directamente desde la fuente oficial.</p>
  <button class="primary-btn" id="syncTrisBtn" type="button">↻ Actualizar resultados TRIS</button>
  <div id="syncStatus" class="status" aria-live="polite">La actualización automática consulta Lotería Nacional cuando el sitio está disponible.</div>
  <div id="latestResults" class="latest-grid">Todavía no hay resultados importados.</div>
 </section>
-<section class="panel">
+<section class="panel lab-panel" id="numeriqLab"><div class="panel-head"><div><div class="eyebrow">LABORATORIO EXPERIMENTAL</div><h2>Nueve herramientas de análisis</h2></div><span class="panel-icon">⌘</span></div><p class="muted">Herramientas independientes que trabajan con el historial guardado en este dispositivo. Selecciona juego y sorteo para ejecutar cada análisis.</p><div class="lab-controls"><label>Juego<select id="labGame"><option value="tris">TRIS</option><option value="chispazo">CHISPAZO</option><option value="melate">MELATE</option><option value="revancha">REVANCHA</option><option value="revanchita">REVANCHITA</option><option value="zodiaco">ZODIACO</option></select></label><label id="labDrawWrap">Sorteo<select id="labDraw"><option>Mediodía</option><option>De las 3</option><option>Extra</option><option>De las 7</option><option>Clásico</option></select></label></div><div class="lab-grid" id="labCards"><button class="lab-card" data-lab="engines"><span>01</span><b>Motores estadísticos</b><small>Markov, Bayes, EMA y rezagos por sorteo</small><em>ABRIR HERRAMIENTA</em></button><button class="lab-card" data-lab="radar"><span>02</span><b>Radar posicional</b><small>Dígitos calientes, fríos y atrasados en cada posición</small><em>ABRIR HERRAMIENTA</em></button><button class="lab-card" data-lab="pairs"><span>03</span><b>Pares y secuencias</b><small>Frecuencia de pares consecutivos y patrones históricos</small><em>ABRIR HERRAMIENTA</em></button><button class="lab-card" data-lab="filters"><span>04</span><b>Generador con filtros</b><small>Selección por posición, suma, paridad y repeticiones</small><em>ABRIR HERRAMIENTA</em></button><button class="lab-card" data-lab="shapes"><span>05</span><b>Pirámide, estrella y cruz</b><small>Métodos experimentales tradicionales, separados entre sí</small><em>ABRIR HERRAMIENTA</em></button><button class="lab-card" data-lab="permutations"><span>06</span><b>Permutaciones</b><small>Generación sin duplicados, cobertura y costo configurable</small><em>ABRIR HERRAMIENTA</em></button><button class="lab-card" data-lab="backtest"><span>07</span><b>Backtesting</b><small>Pruebas cronológicas sin usar resultados futuros</small><em>ABRIR HERRAMIENTA</em></button><button class="lab-card" data-lab="sequences"><span>08</span><b>Buscador de secuencias</b><small>Localiza repeticiones y patrones dentro del histórico</small><em>ABRIR HERRAMIENTA</em></button></div><div id="labOutput" class="lab-output"><p class="muted">Elige cualquiera de los módulos para comenzar. No se modifica tu historial ni el Centro de Aciertos.</p></div></section>
+<section class="panel" id="historyPanel">
  <div class="panel-head"><div><div class="eyebrow">ACTIVIDAD</div><h2>Tu historial</h2></div><button class="text-btn" id="clearBtn">Borrar datos</button></div>
  <div id="history" class="history-empty">Tus resultados importados aparecerán aquí.</div>
 </section>
-<section class="panel">
+<section class="panel" id="hitsPanel">
  <div class="panel-head"><div><div class="eyebrow">SEGUIMIENTO</div><h2>Centro de Aciertos</h2></div><span class="panel-icon">◎</span></div>
  <p class="muted">Las combinaciones que generes se guardan en este dispositivo y se comparan con resultados posteriores del mismo juego y sorteo. Las coincidencias parciales son estadísticas, no premios.</p>
  <div id="trackedCombos" class="tracked-list"><p class="muted">Tus combinaciones generadas aparecerán aquí.</p></div>
@@ -64,5 +65,14 @@
   <div id="statsPane" hidden><div id="statsContent" class="stats-content"></div></div>
  </section>
 </div>
-<script src="app.js?v=2.1"></script>
+<script src="app.js?v=2.5.2"></script>
+<script>
+(()=>{const clean=()=>{const root=document.getElementById('latestResults');if(!root)return;root.querySelectorAll('.latest-card').forEach(card=>{const heading=card.querySelector('h3')?.textContent||'';if(/CHISPAZO\s*[·-]\s*Historial anterior/i.test(heading))card.remove();});};const start=()=>{const root=document.getElementById('latestResults');if(!root)return;clean();new MutationObserver(clean).observe(root,{childList:true,subtree:true});};if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();})();
+</script>
+<script src="manual-entry.js?v=1.0.0"></script>
+<script src="radar.js?v=1.0.0"></script>
+<script src="radar-melate.js?v=1.0.0"></script>
+<script src="lab.js?v=2.4.9"></script>
+<script src="motor-inteligente.js?v=1.0.0"></script>
+<script src="nav.js?v=2.4.9"></script>
 </body></html>
