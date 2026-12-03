@@ -61,7 +61,7 @@ function init(){
    const shape=labCards?.querySelector('[data-lab="shapes"]');if(shape)shape.click();
   }else if(key==='lab'){
    const labCards=$('labCards');if(labCards)labCards.querySelectorAll('.lab-card').forEach(card=>card.hidden=false);
-   const output=$('labOutput');if(output){output.hidden=false;if(!$('labBack'))output.innerHTML='<p class="muted">Elige una herramienta para comenzar.</p>';}
+   const output=$('labOutput');if(output){output.hidden=true;output.innerHTML='<p class="muted">Elige una herramienta para comenzar.</p>';}
   }
   if(key==='manual'&&manualPanel)manualPanel.scrollIntoView({block:'start'});
   window.scrollTo({top:0,behavior:'instant'});
