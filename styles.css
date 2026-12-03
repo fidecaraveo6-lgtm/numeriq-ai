@@ -79,3 +79,31 @@ body.light-mode .game-card,body.light-mode .latest-card,body.light-mode .freq-ca
 
 /* Tablas adaptables en pantallas pequeñas */
 .position-panel{max-width:100%;overflow-x:auto}.position-panel table,.lab-output table{width:100%;min-width:520px;border-collapse:collapse}.lab-output{max-width:100%;overflow-x:auto}.app-view,.panel{min-width:0;max-width:100%}body{overflow-x:hidden}
+
+
+/* NUMERIQ AI · interfaz reorganizada inspirada en la referencia, identidad azul original */
+:root{--bg:#080f1c;--panel:#101d30;--panel2:#172943;--line:#2a4160;--text:#f1f5fc;--muted:#9aacc5;--gold:#e4bd68;--green:#53c69b;--blue:#68a9ff}
+body{background:radial-gradient(ellipse at 82% -12%,#1b3d68 0,transparent 43%),var(--bg)}
+.topbar{position:sticky;top:0;z-index:20;background:#080f1cf2;backdrop-filter:blur(16px);padding:0 2px}
+.brand-mark{background:#18345a;border-color:#4c86c9;color:#9bc5ff;box-shadow:0 0 22px #3b82f622}
+.brand em,.eyebrow,.tag,.panel-icon,.game-icon,.lab-card span,.lab-card em,.text-btn{color:#80b7ff}
+.hero h1 span{color:#80b7ff}
+.pulse{background:#68a9ff;box-shadow:0 0 12px #68a9ff}
+.game-card{background:linear-gradient(145deg,#172d4b,#101d30);border-color:#2b4668}
+.game-card:hover,.lab-card:hover,.lab-card.active{border-color:#68a9ff;box-shadow:0 8px 26px #102e50aa}
+.game-icon{background:#68a9ff1b}
+.panel{background:linear-gradient(155deg,#111f33f5,#0d1929f5);border-color:#2a4160;box-shadow:0 12px 34px #02091440}
+.primary-btn{background:linear-gradient(90deg,#377fc8,#72b4ff);color:#071426}
+select,.combo,.freq-card,.latest-card,.position-panel,.track-row,.lab-card{background:#142640;border-color:#2b4566}
+.latest-value,.freq-chip.hot,.freq-chip.cold{color:#8fc1ff}
+.nav-toggle,.bottom-bar,.side-drawer{background:#081321}
+.drawer-mark{background:#17365b;color:#9ccaff}
+.drawer-links button.active,.drawer-links button:hover{background:#183454;border-color:#3b75b5}
+.drawer-icon,.bottom-mark{color:#80b7ff}
+.bottom-bar{border-top:1px solid #29415f}
+.lab-output .position-panel{background:linear-gradient(145deg,#142943,#0e1b2d);border-color:#355579}
+.lab-chip{display:inline-flex;align-items:center;gap:7px;padding:9px 13px;margin:4px;border-radius:24px;background:#172d49;border:1px solid #35577d;color:#eaf3ff;font-weight:800;letter-spacing:1px}
+.lab-back{border:1px solid #416a98;background:#142b47;color:#a9d0ff;border-radius:12px;padding:11px 15px;font-weight:700;margin-bottom:12px}
+.panel-head h2{letter-spacing:-.3px}
+.drawer-links button{border-radius:13px}
+@media(max-width:650px){.app-shell{padding:0 14px 78px}.hero{padding:30px 0 24px}.hero-stats{flex-wrap:wrap}.panel{border-radius:20px;margin-top:18px}.lab-grid{grid-template-columns:1fr}.lab-card{min-height:112px}.bottom-bar{z-index:25}.drawer-backdrop{z-index:30}}
