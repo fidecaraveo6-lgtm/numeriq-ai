@@ -16,6 +16,7 @@ const routes={
 function init(){
  const shell=document.querySelector('.app-shell'),main=shell&&shell.querySelector('main'),topbar=shell&&shell.querySelector('.topbar');
  if(!main||!topbar||$('sideDrawer'))return;
+ const hero=main.querySelector('.hero');if(hero)hero.id='hero';
  const required=['hero','games','resultsPanel','numeriqLab','historyPanel','hitsPanel','dataPanel'];
  if(required.some(id=>!$(id)))return;
  const originalHead=main.querySelector('.section-head');
