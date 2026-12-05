@@ -8,7 +8,7 @@
   const VERSION = '2.5.2-engine.1';
   const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
   const cleanRows = (history, digits) => (Array.isArray(history) ? history : [])
-    .map(v => String(v == null ? '' : v).replace(/\\D/g, ''))
+    .map(v => String(v == null ? '' : v).replace(/\D/g, ''))
     .filter(v => v.length === digits);
 
   function buildTrisModel(history, digits, windowSize) {
@@ -94,14 +94,14 @@
     const recent = Array(max).fill(0);
     const tail = valid.slice(-60);
     valid.forEach(row => {
-      row.value.split(/[ ·,;\\s]+/).forEach(token => {
+      row.value.split(/[ ·,;\s]+/).forEach(token => {
         const n = Number(token);
         if (Number.isInteger(n) && n >= 1 && n <= max) counts[n - 1] += 1;
       });
     });
     tail.forEach((row, i) => {
       const decay = Math.pow(0.965, tail.length - 1 - i);
-      row.value.split(/[ ·,;\\s]+/).forEach(token => {
+      row.value.split(/[ ·,;\s]+/).forEach(token => {
         const n = Number(token);
         if (Number.isInteger(n) && n >= 1 && n <= max) recent[n - 1] += decay;
       });
