@@ -1,4 +1,4 @@
-const CACHE = 'numeriq-ai-v2-4-20-sw-install-fix';
+const CACHE = 'numeriq-ai-v2-4-21-tris-analytics';
 const ASSETS = [
   './',
   './index.html',
@@ -7,7 +7,8 @@ const ASSETS = [
   './radar.js?v=1.3.1',
   './manual-entry.js?v=1.0.0',
   
-  './radar-melate.js?v=1.0.2',
+  './radar-melate.js?v=1.0.3',
+  './tris-analytics.js?v=1.0.0',
   './manifest.json',
   './icon.svg',
   './icon-192.png',
