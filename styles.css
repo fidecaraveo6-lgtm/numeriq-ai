@@ -31,3 +31,6 @@
 .ta-combos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}.ta-combos>div{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:11px;font:700 14px Manrope;letter-spacing:1px}.ta-combos b{color:var(--gold);font-size:10px;margin-right:7px}
 .ta-muted,.ta-footnote{font-size:11px;color:var(--muted);line-height:1.6}.ta-footnote{border-top:1px solid var(--line);padding-top:12px;margin-top:18px}
 @media(max-width:420px){.ta-metrics{grid-template-columns:1fr 1fr}.ta-combos{grid-template-columns:1fr}}
+
+/* Auditor de predicciones · módulo aislado, sin alterar vistas existentes */
+#predictionAuditPanel{margin-top:18px}#predictionAuditPanel .ta-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}#predictionAuditPanel .lab-controls{grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}#predictionAuditPanel .primary-btn{margin-top:8px}@media(max-width:420px){#predictionAuditPanel .ta-metrics{grid-template-columns:1fr 1fr}}
