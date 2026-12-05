@@ -1,4 +1,4 @@
-const CACHE = 'numeriq-ai-v2-4-21-tris-analytics';
+const CACHE = 'numeriq-ai-v2-4-22-prediction-audit';
 const ASSETS = [
   './',
   './index.html',
@@ -9,6 +9,7 @@ const ASSETS = [
   
   './radar-melate.js?v=1.0.3',
   './tris-analytics.js?v=1.0.0',
+  './prediction-audit.js?v=1.0.0',
   './manifest.json',
   './icon.svg',
   './icon-192.png',
