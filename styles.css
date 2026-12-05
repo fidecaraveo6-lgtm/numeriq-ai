@@ -19,3 +19,18 @@
 
 /* Laboratorio interactivo: formularios y salidas adaptables a móvil */
 .lab-card{cursor:pointer;transition:border-color .18s,transform .18s}.lab-card:focus-visible{outline:2px solid var(--gold);outline-offset:3px}.lab-controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px;margin:16px 0}.lab-controls label{display:grid;gap:7px;color:var(--muted);font-size:13px}.lab-controls input,.lab-controls select{width:100%;min-width:0;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);color:var(--text);font:inherit}.table-scroll{overflow-x:auto;margin:12px 0}.table-scroll table{width:100%;border-collapse:collapse;min-width:540px}.table-scroll th,.table-scroll td{padding:9px 7px;border-bottom:1px solid var(--line);text-align:center}.table-scroll th:first-child,.table-scroll td:first-child{text-align:left}.candidate-grid,.two-col{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:12px 0}.candidate{padding:13px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);font-weight:800;letter-spacing:2px}.candidate small{display:block;font-weight:400;letter-spacing:0;color:var(--muted);margin-top:5px}.lab-card em{font-style:normal;color:var(--gold)}
+
+/* Suite avanzada TRIS · aislada del resto de la aplicación */
+.ta-tabs{display:flex;gap:6px;overflow-x:auto;padding:8px 0;margin:12px 0;border-bottom:1px solid var(--line)}
+.ta-tab{flex:0 0 auto;border:1px solid var(--line);border-radius:10px;padding:9px 12px;background:var(--panel2);color:var(--muted);font:600 11px 'DM Sans';cursor:pointer}
+.ta-tab.active{background:#e4bd68;color:#17202d;border-color:#e4bd68}
+.ta-pane{display:none;padding:10px 0}.ta-pane.active{display:block}.ta-pane h3{font:700 16px Manrope;margin:8px 0}
+.ta-output{margin-top:14px;overflow-wrap:anywhere}.ta-table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:11px;margin-top:12px}
+.ta-table{width:100%;border-collapse:collapse;font-size:11px;min-width:520px}.ta-table th,.ta-table td{padding:10px 9px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}.ta-table th{color:var(--gold);background:#17283e}.ta-table td{color:var(--text)}
+.ta-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}.ta-metrics>div{background:var(--panel2);border:1px solid var(--line);border-radius:11px;padding:12px;min-width:0}.ta-metrics b{display:block;font:800 20px Manrope;color:var(--gold);overflow-wrap:anywhere}.ta-metrics small{display:block;color:var(--muted);font-size:9px;margin-top:5px}
+.ta-combos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}.ta-combos>div{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:11px;font:700 14px Manrope;letter-spacing:1px}.ta-combos b{color:var(--gold);font-size:10px;margin-right:7px}
+.ta-muted,.ta-footnote{font-size:11px;color:var(--muted);line-height:1.6}.ta-footnote{border-top:1px solid var(--line);padding-top:12px;margin-top:18px}
+@media(max-width:420px){.ta-metrics{grid-template-columns:1fr 1fr}.ta-combos{grid-template-columns:1fr}}
+
+/* Auditor de predicciones · módulo aislado, sin alterar vistas existentes */
+#predictionAuditPanel{margin-top:18px}#predictionAuditPanel .ta-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}#predictionAuditPanel .lab-controls{grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}#predictionAuditPanel .primary-btn{margin-top:8px}@media(max-width:420px){#predictionAuditPanel .ta-metrics{grid-template-columns:1fr 1fr}}
