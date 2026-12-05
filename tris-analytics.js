@@ -73,7 +73,7 @@
   function coverage(){
     const h=getHist(),err=needHistory(h);if(err){$('taCoverageOut').textContent=err;return}
     const n=+$('taCount').value,rank=topByPosition(h),pool=[];
-    for(let i=0;i<3000;i++){let v='';for(let p=0;p<5;p++)v+=String(rank[p][i%10].d);pool.push(v)}
+    for(let i=0;i<3000;i++){let v='';for(let p=0;p<5;p++)v+=String(rank[p][Math.floor(i/Math.pow(10,p))%10].d);pool.push(v)}
     const unique=[...new Set(pool)],chosen=[unique[0]];
     while(chosen.length<n&&chosen.length<unique.length){let best=null,bestDist=-1;for(const v of unique){if(chosen.includes(v))continue;const dist=Math.min(...chosen.map(x=>hamming(v,x)));if(dist>bestDist){best=v;bestDist=dist;}}if(!best)break;chosen.push(best);}
     let min=5,sum=0,pairs=0;for(let i=0;i<chosen.length;i++)for(let j=i+1;j<chosen.length;j++){const d=hamming(chosen[i],chosen[j]);min=Math.min(min,d);sum+=d;pairs++;}
@@ -95,7 +95,7 @@
   }
   function saveExperiments(values,strategy){
     const h=history($('taDraw').value),now=new Date().toISOString(),old=read(COMBO_KEY),fresh=values.map((value,i)=>({id:'ta-'+Date.now()+'-'+i+'-'+Math.random().toString(36).slice(2,7),gameId:'tris',gameLabel:'TRIS',draw:$('taDraw').value,mode:'5 cifras',value,createdAt:now,strategy:'Suite TRIS · '+strategy,recordType:'experiment',strategyFamily:'tris-analytics'}));
-    try{localStorage.setItem(COMBO_KEY,JSON.stringify(old.concat(fresh)));window.dispatchEvent(new CustomEvent('numeriq:combos-updated',{detail:{ids:fresh.map(x=>x.id)}}));const msg=document.createElement('p');msg.className='ta-muted';msg.textContent=values.length+' variantes guardadas en Centro de Aciertos como experimentales.';event?.currentTarget?.insertAdjacentElement?.('afterend',msg);}catch(e){alert('No se pudieron guardar las pruebas. No se modificó el historial oficial.');}
+    try{localStorage.setItem(COMBO_KEY,JSON.stringify(old.concat(fresh)));window.dispatchEvent(new CustomEvent('numeriq:combos-updated',{detail:{ids:fresh.map(x=>x.id)}}));const msg=document.createElement('p');msg.className='ta-muted';msg.textContent=values.length+' variantes guardadas en Centro de Aciertos como experimentales.';const target=document.querySelector('#trisAnalyticsSuite .ta-pane.active .ta-output');if(target)target.appendChild(msg);}catch(e){alert('No se pudieron guardar las pruebas. No se modificó el historial oficial.');}
   }
   function boot(){render();const draw=$('taDraw');if(draw)draw.addEventListener('change',()=>document.querySelectorAll('#trisAnalyticsSuite .ta-output').forEach(x=>x.innerHTML=''));}
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();
