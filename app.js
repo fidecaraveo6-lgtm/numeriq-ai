@@ -213,17 +213,17 @@ async function parseCSVOffThread(file){
   try{
    const file=event.data;
    const text=await file.text();
-   const source=String(text||'').replace(/^\\uFEFF/,'');
-   const sample=source.split(/\\r?\\n/,1)[0]||'';
+   const source=String(text||'').replace(/^\uFEFF/,'');
+   const sample=source.split(/\r?\n/,1)[0]||'';
    let sep=',',best=-1;
-   for(const d of [',',';','\\t']){let n=0,q=false;for(let i=0;i<sample.length;i++){if(sample[i]==='"')q=!q;else if(sample[i]===d&&!q)n++}if(n>best){best=n;sep=d}}
+   for(const d of [',',';','\t']){let n=0,q=false;for(let i=0;i<sample.length;i++){if(sample[i]==='"')q=!q;else if(sample[i]===d&&!q)n++}if(n>best){best=n;sep=d}}
    const rows=[];let row=[],cell='',quoted=false;
    for(let i=0;i<source.length;i++){
     const ch=source[i];
     if(ch==='"'&&quoted&&source[i+1]==='"'){cell+='"';i++}
     else if(ch==='"')quoted=!quoted;
     else if(ch===sep&&!quoted){row.push(cell.trim());cell=''}
-    else if((ch==='\\n'||ch==='\\r')&&!quoted){if(ch==='\\r'&&source[i+1]==='\\n')i++;row.push(cell.trim());if(row.some(v=>v!==''))rows.push(row);row=[];cell=''}
+    else if((ch==='\n'||ch==='\r')&&!quoted){if(ch==='\r'&&source[i+1]==='\n')i++;row.push(cell.trim());if(row.some(v=>v!==''))rows.push(row);row=[];cell=''}
     else cell+=ch;
    }
    row.push(cell.trim());if(row.some(v=>v!==''))rows.push(row);
