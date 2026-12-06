@@ -1,4 +1,4 @@
-// NUMERIQ AI 2.5.4 — motores estadísticos por juego y sorteo; TRIS 5x se conserva.
+// NUMERIQ AI 2.5.5 — motores estadísticos por juego y sorteo; TRIS 5x se conserva.
 // NUMERIQ AI 2.0 — nombres de juegos y sorteos separados en el historial.
 const trisDraws=['Mediodía','De las 3','Extra','De las 7','Clásico'];
 const chispazoDraws=['De las 3 de la tarde','De las 9 de la noche'];
