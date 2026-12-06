@@ -925,9 +925,17 @@ function updateTrackedHits(){
  }
  const checkedAt=new Date().toISOString();
  for(const c of tracked){
-  // El historial ya está ordenado; basta localizar el primer resultado posterior.
+  // Búsqueda binaria: el historial está ordenado por fecha y la condición
+  // "resultado posterior a la jugada" es monótona. Evita recorrer miles
+  // de resultados desde el principio por cada combinación guardada.
   const entries=entriesByKey.get(keyFor(c.gameId,c.draw));
-  const next=entries?.find(e=>resultIsAfterCombo(c,e));
+  let lo=0,hi=entries?entries.length:0;
+  while(lo<hi){
+   const mid=(lo+hi)>>1;
+   if(resultIsAfterCombo(c,entries[mid]))hi=mid;
+   else lo=mid+1;
+  }
+  const next=entries&&lo<entries.length?entries[lo]:null;
   if(next){
    const m=matchCombo(c,next.value);
    c.hit={...m,date:next.date,result:next.value,exact:m.exact,checkedAt};
