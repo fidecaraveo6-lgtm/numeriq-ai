@@ -422,7 +422,7 @@ function smoothCounts(values,max,tokenize){
  const parsed=values.map(tokenize).filter(Boolean),n=parsed.length;
  parsed.forEach((items,idx)=>{
   const age=n-1-idx,decay=Math.pow(.975,age),recentWeight=age<Math.min(15,n)?1:0;
-  items.forEach(num=>{if(Number.isInteger(num)&&num>=1&&num<=max){counts[num-1]++;decayed[num-1]+=decay;recent[num-1]+=recentWeight}});
+  const offset=max===10?0:1;items.forEach(num=>{const index=num-offset;if(Number.isInteger(num)&&index>=0&&index<max){counts[index]++;decayed[index]+=decay;recent[index]+=recentWeight}});
  });
  return {counts,decayed,recent,total:n};
 }
@@ -469,7 +469,7 @@ function generateOne(){
  const mode=$('#mode').value,draw=selectedDraw();
  if(active.id==='tris'){
   const d=mode==='3 cifras'?3:mode==='4 cifras'?4:5;
-  if(mode==='Pares')return String(weightedPick(trisPositionWeights(draw,2).map(w=>w.reduce((a,b)=>a+b,0)))).padStart(2,'0');
+  if(mode==='Pares'){const pairWeights=trisPositionWeights(draw,2);return pairWeights.map(w=>String(weightedPick(w))).join('')}
   const weights=trisPositionWeights(draw,d);
   return Array.from({length:d},(_,i)=>String(weightedPick(weights[i]))).join('');
  }
