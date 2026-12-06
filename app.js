@@ -1,4 +1,4 @@
-// NUMERIQ AI 2.1 — optimización de renderizado, auditoría y generación; conserva el formato de datos.
+// NUMERIQ AI 2.2 — motores estadísticos por juego/sorteo; conserva el formato de datos.
 // NUMERIQ AI 2.0 — nombres de juegos y sorteos separados en el historial.
 const trisDraws=['Mediodía','De las 3','De las 7','Clásico','Extra'];
 const chispazoDraws=['De las 3 de la tarde','De las 9 de la noche'];
@@ -410,83 +410,143 @@ function updateStatsPanel(){if(!active)return;const draw=selectedDraw(),orderedE
 document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{showTab(b.dataset.tab);if(b.dataset.tab==='stats')updateStatsPanel()}));$('#trisDraw').addEventListener('change',updateStatsPanel);$('#chispazoDraw').addEventListener('change',updateStatsPanel);$('#mode').addEventListener('change',updateStatsPanel);$('#closeModal').onclick=()=>$('#modal').hidden=true;$('#modal').addEventListener('click',e=>{if(e.target.id==='modal')$('#modal').hidden=true});
 function randUnique(max,n){const s=new Set();while(s.size<n)s.add(1+Math.floor(Math.random()*max));return [...s].sort((a,b)=>a-b)}
 function weightedPick(weights){const total=weights.reduce((a,b)=>a+b,0);if(!total)return Math.floor(Math.random()*weights.length);let r=Math.random()*total;for(let i=0;i<weights.length;i++){r-=weights[i];if(r<0)return i}return weights.length-1}
-function trisPositionWeights(draw,digits){
- const own=allEntriesFor('tris',draw).map(e=>String(e.value).replace(/\D/g,'')).filter(v=>v.length===5);
- const others=trisDraws.filter(name=>name!==draw).flatMap(name=>allEntriesFor('tris',name).map(e=>String(e.value).replace(/\D/g,'')).filter(v=>v.length===5));
- return Array.from({length:digits},(_,pos)=>{
-  const ownCounts=Array(10).fill(1),crossCounts=Array(10).fill(0);
-  own.forEach(v=>ownCounts[Number(v[pos])]++);
-  others.forEach(v=>crossCounts[Number(v[pos])]++);
-  const crossTotal=crossCounts.reduce((a,b)=>a+b,0);
-  // El sorteo seleccionado domina (80%); los otros horarios aportan una señal secundaria (20%).
-  // No se copian resultados completos de otros sorteos: solo se combinan frecuencias por posición.
-  return ownCounts.map((weight,digit)=>weight*.8+(crossTotal?crossCounts[digit]*(own.length/Math.max(1,crossTotal))*.2:0));
+// Núcleo estadístico compartido: suavizado bayesiano, ventanas recientes y decaimiento temporal.
+// Cada juego y cada sorteo se calcula con su propio historial; los sorteos cruzados son solo señal secundaria en TRIS.
+function orderedValues(gameId,draw=''){
+ return allEntriesFor(gameId,draw).map((e,i)=>({value:String(e.value??''),date:e.date||'',order:i}))
+  .sort((a,b)=>{const da=dateRank(a.date),db=dateRank(b.date);return da&&db?da-db:da?1:db?-1:a.order-b.order})
+  .map(e=>e.value);
+}
+function smoothCounts(values,max,tokenize){
+ const counts=Array(max).fill(1),recent=Array(max).fill(0),decayed=Array(max).fill(0);
+ const parsed=values.map(tokenize).filter(Boolean),n=parsed.length;
+ parsed.forEach((items,idx)=>{
+  const age=n-1-idx,decay=Math.pow(.975,age),recentWeight=age<Math.min(15,n)?1:0;
+  items.forEach(num=>{if(Number.isInteger(num)&&num>=1&&num<=max){counts[num-1]++;decayed[num-1]+=decay;recent[num-1]+=recentWeight}});
+ });
+ return {counts,decayed,recent,total:n};
+}
+function blendWeights(stats,mode='balanced'){
+ const {counts,decayed,recent,total}=stats;
+ return counts.map((v,i)=>{
+  const prior=1,base=v-prior;
+  const long=base/(total+maxSafe(1,counts.length));
+  const trend=recent[i]/Math.max(1,Math.min(15,total));
+  const decay=decayed[i]/Math.max(1,total);
+  if(mode==='hot')return 1+base*.55+recent[i]*.30;
+  if(mode==='cold')return 1+1/(1+base)*5+Math.max(0,1-decay)*1.5;
+  if(mode==='recent')return 1+decayed[i]*.8+recent[i]*.35;
+  if(mode==='balanced')return 1+base*.25+decayed[i]*.45+recent[i]*.15+long*2;
+  return 1+base*.35+decayed[i]*.35+trend*.5;
  });
 }
-function numberWeights(gameId,draw,max){const vals=allEntriesFor(gameId,draw).map(e=>String(e.value));const counts=Array(max).fill(1);vals.forEach(v=>v.split(/[ ·,;\s]+/).forEach(token=>{const n=Number(token);if(Number.isInteger(n)&&n>=1&&n<=max)counts[n-1]++}));return counts}
+function maxSafe(n){return Number.isFinite(n)&&n>0?n:1}
+function trisPositionWeights(draw,digits,variant='balanced'){
+ const own=orderedValues('tris',draw).map(v=>v.replace(/\D/g,'')).filter(v=>v.length===5);
+ const other=trisDraws.filter(name=>name!==draw).flatMap(name=>orderedValues('tris',name).map(v=>v.replace(/\D/g,'')).filter(v=>v.length===5));
+ return Array.from({length:digits},(_,pos)=>{
+  const local=smoothCounts(own,10,v=>[Number(v[pos])]);
+  const cross=smoothCounts(other,10,v=>[Number(v[pos])]);
+  const ownW=blendWeights(local,variant),crossW=blendWeights(cross,variant);
+  return ownW.map((w,d)=>w*.88+(other.length?crossW[d]*.12:0));
+ });
+}
+function numberWeights(gameId,draw,max,variant='balanced'){
+ const vals=orderedValues(gameId,draw);
+ const stats=smoothCounts(vals,max,v=>v.split(/[ ·,;\\s]+/).map(Number).filter(n=>Number.isInteger(n)));
+ return blendWeights(stats,variant);
+}
+function weightedUnique(max,n,weights){
+ const pool=Array.from({length:max},(_,i)=>i+1),out=[];
+ while(out.length<n&&pool.length){
+  const local=pool.map(v=>weights[v-1]||1),idx=weightedPick(local);
+  out.push(pool.splice(idx,1)[0]);
+ }
+ return out.sort((a,b)=>a-b);
+}
+
 function generateOne(){
  const mode=$('#mode').value,draw=selectedDraw();
- if(active.id==='tris'){const d=mode==='3 cifras'?3:mode==='4 cifras'?4:5;if(mode==='Pares')return String(Math.floor(Math.random()*100)).padStart(2,'0');const weights=trisPositionWeights(draw,d);return Array.from({length:d},(_,i)=>String(weightedPick(weights[i]))).join('')}
- if(active.id==='zodiaco'){const digits=zodiacDigitWeights().map(weights=>String(weightedPick(weights))).join('');const sign=zodiac[weightedPick(zodiacSignWeights())];return `${digits} | ${sign}`;}
- if(active.id==='chispazo'){const weights=numberWeights('chispazo',draw,28),chosen=new Set();while(chosen.size<5){const idx=weightedPick(weights);chosen.add(idx+1)}return [...chosen].sort((a,b)=>a-b).map(n=>String(n).padStart(2,'0')).join(' · ')}
- const weights=numberWeights(active.id,'',56),chosen=new Set();while(chosen.size<6){const idx=weightedPick(weights);chosen.add(idx+1)}return [...chosen].sort((a,b)=>a-b).map(n=>String(n).padStart(2,'0')).join(' · ')
+ if(active.id==='tris'){
+  const d=mode==='3 cifras'?3:mode==='4 cifras'?4:5;
+  if(mode==='Pares')return String(weightedPick(trisPositionWeights(draw,2).map(w=>w.reduce((a,b)=>a+b,0)))).padStart(2,'0');
+  const weights=trisPositionWeights(draw,d);
+  return Array.from({length:d},(_,i)=>String(weightedPick(weights[i]))).join('');
+ }
+ if(active.id==='zodiaco'){
+  const digits=zodiacDigitWeights().map(weights=>String(weightedPick(weights))).join('');
+  const sign=zodiac[weightedPick(zodiacSignWeights())];
+  return `${digits} | ${sign}`;
+ }
+ if(active.id==='chispazo'){
+  const weights=numberWeights('chispazo',draw,28);
+  return weightedUnique(28,5,weights).map(n=>String(n).padStart(2,'0')).join(' · ');
+ }
+ const weights=numberWeights(active.id,'',56);
+ return weightedUnique(56,6,weights).map(n=>String(n).padStart(2,'0')).join(' · ');
 }
+// Motor TRIS 5x: diez enfoques diferenciados, puntuados con señal posicional, recencia y ausencia.
 // Motor experimental de diez estrategias para TRIS: pondera frecuencia, recencia y ausencia por posición.
 function trisStrategyRows(draw){
- const entries=allEntriesFor('tris',draw).map(e=>String(e.value).replace(/\D/g,'')).filter(v=>v.length===5);
- const matrix=Array.from({length:5},(_,p)=>Array(10).fill(0));
- entries.forEach((v,idx)=>v.split('').forEach((d,p)=>{matrix[p][Number(d)]+=Math.pow(.985,entries.length-1-idx)}));
- const lastSeen=Array.from({length:5},()=>Array(10).fill(entries.length+1));
- entries.forEach((v,idx)=>v.split('').forEach((d,p)=>lastSeen[p][Number(d)]=entries.length-idx));
+ const entries=orderedValues('tris',draw).map(v=>v.replace(/\D/g,'')).filter(v=>v.length===5);
+ const matrix=Array.from({length:5},()=>Array(10).fill(0)),lastSeen=Array.from({length:5},()=>Array(10).fill(entries.length+1)),recent=Array.from({length:5},()=>Array(10).fill(0));
+ entries.forEach((v,idx)=>v.split('').forEach((d,p)=>{
+  const age=entries.length-1-idx,num=Number(d);
+  matrix[p][num]+=1;lastSeen[p][num]=entries.length-idx;
+  if(age<15)recent[p][num]+=1;
+ }));
  const strategies=[
-  ['E-FALTANTE',(p,d)=>1+lastSeen[p][d]*.20],
-  ['A-ATRASADO',(p,d)=>1+Math.min(lastSeen[p][d],35)*.28],
-  ['C-CALIENTE',(p,d)=>1+matrix[p][d]*.85],
-  ['F-FRÍO',(p,d)=>1+1/(1+matrix[p][d]) * 8],
-  ['M-COMÚN',(p,d)=>1+matrix[p][d]*.55+Math.min(lastSeen[p][d],15)*.05],
-  ['H1-EAC',(p,d)=>1+matrix[p][d]*.35+lastSeen[p][d]*.10],
-  ['H2-ACP',(p,d)=>1+matrix[p][d]*.25+(d===Number(String((p+draw.length)%10))?1.5:0)],
-  ['H3-ESCALERA',(p,d)=>1+matrix[p][d]*.25+((d+p)%3===0?2:0)],
-  ['SNIPER ATRASADO',(p,d)=>1+Math.min(lastSeen[p][d],25)*.18+1/(1+matrix[p][d])*4],
-  ['SNIPER POOL',(p,d)=>1+matrix[p][d]*.45+Math.min(lastSeen[p][d],20)*.08]
+  ['BAYES-BASE',(p,d)=>1+matrix[p][d]],
+  ['EMA-RECIENTE',(p,d)=>1+recent[p][d]*1.8+matrix[p][d]*.18],
+  ['ATRASO',(p,d)=>1+Math.min(lastSeen[p][d],30)*.16],
+  ['FRÍO-SUAVIZADO',(p,d)=>1+5/(1+matrix[p][d])],
+  ['TENDENCIA',(p,d)=>1+matrix[p][d]*.25+recent[p][d]*1.25],
+  ['HÍBRIDO',(p,d)=>1+matrix[p][d]*.35+recent[p][d]*.65+Math.min(lastSeen[p][d],20)*.06],
+  ['VENTANA-7',(p,d)=>1+entries.slice(-7).filter(v=>Number(v[p])===d).length*1.5],
+  ['VENTANA-20',(p,d)=>1+entries.slice(-20).filter(v=>Number(v[p])===d).length*.8],
+  ['DIVERSIDAD',(p,d)=>1+1/(1+matrix[p][d])*3+recent[p][d]*.25],
+  ['CONSENSO',(p,d)=>1+matrix[p][d]*.3+recent[p][d]*.55+Math.min(lastSeen[p][d],15)*.08]
  ];
- const seen=new Set(),rows=[];
- for(const [name,weightFn] of strategies){
-  let value='',rawScore=0;
+ const rows=[],seen=new Set();
+ strategies.forEach(([name,fn])=>{
+  let value='',logScore=0;
   for(let p=0;p<5;p++){
-   const weights=Array.from({length:10},(_,d)=>weightFn(p,d));
-   const digit=String(weightedPick(weights));value+=digit;
-   rawScore+=Math.log(weights[Number(digit)]/weights.reduce((a,b)=>a+b,0));
+   const w=Array.from({length:10},(_,d)=>fn(p,d)),idx=weightedPick(w);
+   value+=String(idx);logScore+=Math.log(w[idx]/w.reduce((a,b)=>a+b,0));
   }
-  if(seen.has(value)){for(let tries=0;tries<8&&seen.has(value);tries++){value=Array.from({length:5},(_,p)=>String(weightedPick(Array.from({length:10},(_,d)=>weightFn(p,d))))).join('')}}
+  if(seen.has(value)){
+   for(let retry=0;retry<20&&seen.has(value);retry++){
+    value=Array.from({length:5},(_,p)=>String(weightedPick(Array.from({length:10},(_,d)=>fn(p,d))))).join('');
+   }
+  }
   seen.add(value);
-  rows.push({name,value,score:Math.max(50,Math.min(99,Math.round(85+rawScore*2)))});
- }
+  rows.push({name,value,score:Math.max(0,Math.min(100,Math.round(100*Math.exp(logScore/5))))});
+ });
  return rows;
 }
 
-// Genera combinaciones de 6 números con cobertura y diversidad entre jugadas.
+// Genera combinaciones de 6 números con cobertura y diversidad entre jugadas.// Genera combinaciones de 6 números con cobertura y diversidad entre jugadas.
 function generateMelateCoverage(gameId,count){
  const weights=numberWeights(gameId,'',56),chosenRows=[],used=new Set();
  const target=Math.max(1,Math.min(30,count));
  for(let k=0;k<target;k++){
   let best=null,bestScore=-Infinity;
-  for(let attempt=0;attempt<80;attempt++){
-   const set=new Set();
-   while(set.size<6){const adjusted=weights.map((w,i)=>w*(used.has(i+1)?0.62:1));set.add(weightedPick(adjusted)+1)}
-   const nums=[...set].sort((a,b)=>a-b);
+  for(let attempt=0;attempt<100;attempt++){
+   const adjusted=weights.map((w,i)=>w*(used.has(i+1)?.72:1));
+   const nums=weightedUnique(56,6,adjusted),set=new Set(nums);
    const overlap=chosenRows.length?Math.max(...chosenRows.map(row=>row.filter(n=>set.has(n)).length)):0;
    const sum=nums.reduce((a,b)=>a+b,0),odd=nums.filter(n=>n%2).length;
-   const balancePenalty=Math.abs(odd-3)*1.8+Math.abs(sum-171)/55;
-   const score=nums.reduce((a,n)=>a+Math.log(weights[n-1]),0)-overlap*2.4-balancePenalty;
-   if(score>bestScore&&!chosenRows.some(row=>row.every((n,i)=>n===nums[i]))){best=nums;bestScore=score}
+   const balancePenalty=Math.abs(odd-3)*1.25+Math.abs(sum-171)/75;
+   const likelihood=nums.reduce((a,n)=>a+Math.log(Math.max(.0001,weights[n-1])),0);
+   const score=likelihood-overlap*2.1-balancePenalty;
+   if(score>bestScore&&!chosenRows.some(row=>row.join(',')===nums.join(','))){best=nums;bestScore=score}
   }
   if(!best)break;
   chosenRows.push(best);best.forEach(n=>used.add(n));
  }
  return chosenRows;
 }
-$('#generateBtn').onclick=()=>{
+$('#generateBtn').onclick=$('#generateBtn').onclick=()=>{
  const n=Math.max(1,Math.min(100,Number($('#amount').value)||10)),draw=selectedDraw(),mode=$('#mode').value,gameLabel=active.name;
  const isCoverageGame=['melate','revancha','revanchita'].includes(active.id)&&mode!=='Adicional';
  // Evita generar primero n combinaciones aleatorias que luego serían descartadas
