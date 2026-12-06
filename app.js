@@ -1,4 +1,4 @@
-// NUMERIQ AI 2.5.3 — motores estadísticos por juego y sorteo; TRIS 5x se conserva.
+// NUMERIQ AI 2.5.4 — motores estadísticos por juego y sorteo; TRIS 5x se conserva.
 // NUMERIQ AI 2.0 — nombres de juegos y sorteos separados en el historial.
 const trisDraws=['Mediodía','De las 3','Extra','De las 7','Clásico'];
 const chispazoDraws=['De las 3 de la tarde','De las 9 de la noche'];
@@ -156,29 +156,31 @@ function zodiacResultParts(value){
  const sign=zodiac.find(z=>norm(z)===norm(rawSign));
  return sign?{number:m[1],sign}:null;
 }
+function zodiacChronologicalEntries(){
+ return allEntriesFor('zodiaco').map((entry,index)=>({...entry,_order:index}))
+  .sort((a,b)=>{const da=dateRank(a.date),db=dateRank(b.date);return da&&db?da-db:da?1:db?-1:a._order-b._order});
+}
 function zodiacDigitWeights(){
- const entries=allEntriesFor('zodiaco').map(e=>{
-  const value=String(e.value||'').trim();
-  const paired=zodiacResultParts(value);
-  return paired||(/^\d{4}$/.test(value)?{number:value}:null);
- }).filter(Boolean);
- return Array.from({length:4},(_,pos)=>{
-  const counts=Array(10).fill(1);
-  entries.forEach(e=>counts[Number(e.number[pos])]++);
-  return counts;
+ const values=zodiacChronologicalEntries().map(e=>{
+  const value=String(e.value||'').trim(),paired=zodiacResultParts(value);
+  return paired||(/^\\d{4}$/.test(value)?{number:value}:null);
+ }).filter(Boolean),counts=Array.from({length:4},()=>Array(10).fill(1)),decay=Array.from({length:4},()=>Array(10).fill(0)),recent=Array.from({length:4},()=>Array(10).fill(0));
+ values.forEach((entry,index)=>{
+  const age=values.length-1-index,w=Math.pow(.975,age);
+  for(let pos=0;pos<4;pos++){const d=Number(entry.number[pos]);counts[pos][d]++;decay[pos][d]+=w;if(age<15)recent[pos][d]++}
  });
+ return counts.map((row,pos)=>row.map((n,d)=>n+decay[pos][d]*.45+recent[pos][d]*.3));
 }
 function zodiacSignWeights(){
- const counts=Array(12).fill(1);
- allEntriesFor('zodiaco').forEach(e=>{
-  const value=String(e.value||'').trim();
-  const paired=zodiacResultParts(value);
-  const raw=paired?paired.sign:value;
-  const sign=zodiac.find(z=>norm(z)===norm(raw));
-  const i=sign?zodiac.indexOf(sign):-1;
-  if(i>=0)counts[i]++;
+ const values=zodiacChronologicalEntries().map(e=>{
+  const value=String(e.value||'').trim(),paired=zodiacResultParts(value),raw=paired?paired.sign:value;
+  return zodiac.find(z=>norm(z)===norm(raw))||'';
+ }).filter(Boolean),counts=Array(12).fill(1),decay=Array(12).fill(0),recent=Array(12).fill(0);
+ values.forEach((sign,index)=>{
+  const i=zodiac.indexOf(sign),age=values.length-1-index;
+  counts[i]++;decay[i]+=Math.pow(.975,age);if(age<15)recent[i]++;
  });
- return counts;
+ return counts.map((n,i)=>n+decay[i]*.45+recent[i]*.3);
 }
 function renderZodiacEntryForm(){
  const button=$('#generateBtn');if(!button)return;
