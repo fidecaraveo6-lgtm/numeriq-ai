@@ -1,4 +1,4 @@
-// NUMERIQ AI 2.4 — motor TRIS aislado por sorteo y backtesting cronológico unificado.
+// NUMERIQ AI 2.5.3 — motores estadísticos por juego y sorteo; TRIS 5x se conserva.
 // NUMERIQ AI 2.0 — nombres de juegos y sorteos separados en el historial.
 const trisDraws=['Mediodía','De las 3','Extra','De las 7','Clásico'];
 const chispazoDraws=['De las 3 de la tarde','De las 9 de la noche'];
@@ -677,12 +677,39 @@ function trisPositionWeights(draw,digits){
  const own=trisHistoryForDraw(draw);
  return trisWeightsFromHistory(own,30).slice(5-digits);
 }
-function numberWeights(gameId,draw,max){const vals=allEntriesFor(gameId,draw).map(e=>String(e.value));const counts=Array(max).fill(1);vals.forEach(v=>v.split(/[ ·,;\s]+/).forEach(token=>{const n=Number(token);if(Number.isInteger(n)&&n>=1&&n<=max)counts[n-1]++}));return counts}
+// Motor estadístico común para sorteos de números: frecuencia suavizada, tendencia y recencia.
+// Se ejecuta por juego/sorteo; nunca mezcla históricos de productos distintos.
+function numberWeights(gameId,draw,max){
+ const entries=allEntriesFor(gameId,draw).map((e,i)=>({...e,_order:i}))
+  .sort((a,b)=>{const da=dateRank(a.date),db=dateRank(b.date);return da&&db?da-db:da?1:db?-1:a._order-b._order});
+ const counts=Array(max).fill(1),decayed=Array(max).fill(0),recent=Array(max).fill(0);
+ const parsed=entries.map(e=>String(e.value||'').split(/[ ·,;\\s]+/).map(Number).filter(n=>Number.isInteger(n)&&n>=1&&n<=max));
+ const total=parsed.length;
+ parsed.forEach((nums,index)=>{
+  const age=total-1-index,decay=Math.pow(.975,age),isRecent=age<Math.min(15,total);
+  nums.forEach(n=>{counts[n-1]++;decayed[n-1]+=decay;if(isRecent)recent[n-1]++});
+ });
+ return counts.map((count,index)=>{
+  const observed=count-1;
+  const longRate=observed/Math.max(1,total);
+  const recentRate=recent[index]/Math.max(1,Math.min(15,total));
+  return 1+observed*.22+decayed[index]*.48+recent[index]*.30+longRate*.5+recentRate*.35;
+ });
+}
+function weightedUnique(max,count,weights){
+ const pool=Array.from({length:max},(_,i)=>i+1),selected=[];
+ while(selected.length<count&&pool.length){
+  const local=pool.map(n=>Math.max(.0001,weights[n-1]||1));
+  const index=weightedPick(local);
+  selected.push(pool.splice(index,1)[0]);
+ }
+ return selected.sort((a,b)=>a-b);
+}
 function generateOne(){
  const mode=$('#mode').value,draw=selectedDraw();
  if(active.id==='tris'){const d=mode==='3 cifras'?3:mode==='4 cifras'?4:5;if(mode==='Pares')return String(Math.floor(Math.random()*100)).padStart(2,'0');return trisCandidatesFromHistory(trisHistoryForDraw(draw),1,d,30)[0]||'0'.repeat(d)}
  if(active.id==='zodiaco'){const digits=zodiacDigitWeights().map(weights=>String(weightedPick(weights))).join('');const sign=zodiac[weightedPick(zodiacSignWeights())];return `${digits} | ${sign}`;}
- if(active.id==='chispazo'){const weights=numberWeights('chispazo',draw,28),chosen=new Set();while(chosen.size<5){const idx=weightedPick(weights);chosen.add(idx+1)}return [...chosen].sort((a,b)=>a-b).map(n=>String(n).padStart(2,'0')).join(' · ');
+ if(active.id==='chispazo'){const weights=numberWeights('chispazo',draw,28);return weightedUnique(28,5,weights).map(n=>String(n).padStart(2,'0')).join(' · ');
  }
  return '';
 }
@@ -712,15 +739,15 @@ function generateMelateCoverage(gameId,count){
  const target=Math.max(1,Math.min(30,count));
  for(let k=0;k<target;k++){
   let best=null,bestScore=-Infinity;
-  for(let attempt=0;attempt<80;attempt++){
-   const set=new Set();
-   while(set.size<6){const adjusted=weights.map((w,i)=>w*(used.has(i+1)?0.62:1));set.add(weightedPick(adjusted)+1)}
-   const nums=[...set].sort((a,b)=>a-b);
+  for(let attempt=0;attempt<100;attempt++){
+   const adjusted=weights.map((w,i)=>w*(used.has(i+1) ? 0.72 : 1));
+   const nums=weightedUnique(56,6,adjusted),set=new Set(nums);
    const overlap=chosenRows.length?Math.max(...chosenRows.map(row=>row.filter(n=>set.has(n)).length)):0;
    const sum=nums.reduce((a,b)=>a+b,0),odd=nums.filter(n=>n%2).length;
-   const balancePenalty=Math.abs(odd-3)*1.8+Math.abs(sum-171)/55;
-   const score=nums.reduce((a,n)=>a+Math.log(weights[n-1]),0)-overlap*2.4-balancePenalty;
-   if(score>bestScore&&!chosenRows.some(row=>row.every((n,i)=>n===nums[i]))){best=nums;bestScore=score}
+   const balancePenalty=Math.abs(odd-3)*1.25+Math.abs(sum-171)/75;
+   const likelihood=nums.reduce((a,n)=>a+Math.log(Math.max(.0001,weights[n-1])),0);
+   const score=likelihood-overlap*2.1-balancePenalty;
+   if(score>bestScore&&!chosenRows.some(row=>row.join(',')===nums.join(','))){best=nums;bestScore=score}
   }
   if(!best)break;
   chosenRows.push(best);best.forEach(n=>used.add(n));
