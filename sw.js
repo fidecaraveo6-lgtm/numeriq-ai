@@ -1,4 +1,4 @@
-const CACHE = 'numeriq-ai-v2-5-4-engine';
+const CACHE = 'numeriq-ai-v2-5-4-ui';
 const ASSETS = [
   './',
   './index.html',
