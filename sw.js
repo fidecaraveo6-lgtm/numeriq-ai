@@ -9,7 +9,7 @@ const ASSETS = [
   './app.js?v=2.6.0',
   './radar.js?v=1.0.0',
   './lab.js?v=2.4.9',
-  './motor-inteligente.js?v=1.0.0',
+  './motor-inteligente.js?v=2.6.0',
   './manual-entry.js?v=1.0.0',
   './manifest.json',
   './icon.svg',
