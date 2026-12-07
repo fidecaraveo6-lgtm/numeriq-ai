@@ -228,7 +228,23 @@ function strategyLab(game,draw,history,count=1){
    return {name,description,combinations:chosen.map(x=>x.value),index:chosen[0]?.score??0,unit:'índice relativo'};
   });
  }
- if(isZodiac)return [];
+ if(isZodiac){
+  const signs=['Aries','Tauro','Géminis','Cáncer','Leo','Virgo','Libra','Escorpio','Sagitario','Capricornio','Acuario','Piscis'];
+  const parsed=(history||[]).map(v=>{const m=String(typeof v==='string'?v:v.value||'').match(/^(\d{4})\s*[|·-]\s*(Aries|Tauro|Géminis|Cáncer|Leo|Virgo|Libra|Escorpio|Sagitario|Capricornio|Acuario|Piscis)$/i);return m?{number:m[1],sign:signs.find(x=>x.toLowerCase()===m[2].toLowerCase())}:null;}).filter(Boolean);
+  const numbers=parsed.map(x=>x.number),n=numbers.length,freq=Array.from({length:4},()=>Array(10).fill(0)),recent=Array.from({length:4},()=>Array(10).fill(0)),gap=Array.from({length:4},()=>Array(10).fill(n+1)),signFreq=Array(12).fill(0);
+  parsed.forEach((row,i)=>{for(let p=0;p<4;p++){const d=Number(row.number[p]);freq[p][d]++;if(i>=Math.max(0,n-19))recent[p][d]++;gap[p][d]=n-1-i;}signFreq[signs.indexOf(row.sign)]++;});
+  const means=Array.from({length:4},(_,p)=>meanSd(numbers.map(v=>Number(v[p])))),fib=new Set([1,2,3,5,8]),rng=seeded(historySeed(numbers)+historySeed(parsed.map(x=>x.sign))+260612);
+  const candidates=[];for(let i=0;i<1800;i++){const number=Array.from({length:4},()=>String(Math.floor(rng()*10))).join(''),sign=signs[Math.floor(rng()*12)];candidates.push({number,sign});}
+  const definitions=[
+   ['FRECUENCIA POSICIONAL',(x)=>x.number.split('').reduce((a,d,p)=>a+Math.log(1+freq[p][Number(d)]),0)+Math.log(1+signFreq[signs.indexOf(x.sign)]),'Frecuencia por posición y signo'],
+   ['IMPULSO RECIENTE',(x)=>x.number.split('').reduce((a,d,p)=>a+Math.log(1+recent[p][Number(d)]),0),'Frecuencia de los últimos 20 registros'],
+   ['MATRIZ FIBONACCI',(x)=>x.number.split('').reduce((a,d)=>a+(fib.has(Number(d))?1:0),0)+.1*signFreq[signs.indexOf(x.sign)],'Dígitos Fibonacci y frecuencia de signo; experimental'],
+   ['ZONA GAUSSIANA',(x)=>-x.number.split('').reduce((a,d,p)=>a+Math.abs(Number(d)-means[p].mean)/means[p].sd,0),'Cercanía descriptiva a la media de cada posición'],
+   ['POSICIONAL ATRASADO',(x)=>x.number.split('').reduce((a,d,p)=>a+gap[p][Number(d)]/(n+1),0),'Antigüedad por posición y frecuencia histórica del signo'],
+   ['ESPEJO + REVERSO',(x)=>x.number.split('').reduce((a,d,p)=>a+Math.log(1+freq[p][(Number(d)+5)%10]),0)+.25*new Set(x.number).size,'Espejo 0↔5…4↔9 y diversidad de dígitos']
+  ];
+  return definitions.map(([name,score,description])=>{const ranked=candidates.map(x=>({value:x.number+' | '+x.sign,score:score(x)})).sort((a,b)=>b.score-a.score).slice(0,Math.max(1,Number(count)||1));return {name,description,combinations:ranked.map(x=>x.value),index:ranked[0]?.score??0,unit:'índice relativo'};});
+ }
  const max=isChispazo?28:56,need=isChispazo?5:6;
  const rows=validNumberRows(history,max,need),n=rows.length,freq=Array(max+1).fill(0),recent=Array(max+1).fill(0),gap=Array(max+1).fill(n+1);
  rows.forEach((row,i)=>row.forEach(v=>{freq[v]++;if(i>=Math.max(0,n-19))recent[v]++;gap[v]=n-1-i;}));
