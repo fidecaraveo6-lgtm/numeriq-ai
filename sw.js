@@ -1,11 +1,12 @@
-const CACHE = 'numeriq-ai-v2-5-2';
+const CACHE = 'numeriq-ai-v2-6-0';
 const ASSETS = [
   './',
   './index.html',
   './nav.js?v=2.4.9',
   './radar-melate.js?v=1.0.0',
   './styles.css?v=2.4.9',
-  './app.js?v=2.5.2',
+  './prediction-core.js?v=2.6.0',
+  './app.js?v=2.6.0',
   './radar.js?v=1.0.0',
   './lab.js?v=2.4.9',
   './motor-inteligente.js?v=1.0.0',
