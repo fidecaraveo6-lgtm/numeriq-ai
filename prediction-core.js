@@ -188,10 +188,78 @@ function backtestZodiac(history){
  return '<section class="position-panel"><h3>Backtesting walk-forward · ZODIACO</h3><p class="muted">Cada prueba usa solo los 60 resultados completos anteriores. Se miden por separado los dígitos en posición, el signo y la coincidencia total.</p><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th>Referencia</th><th>Pruebas</th><th>Dígitos promedio / 4</th><th>Signo</th><th>Número + signo exactos</th></tr></thead><tbody><tr><td>Motor estadístico</td><td>'+model.tests+'</td><td>'+avg(model)+'</td><td>'+model.signs+'</td><td>'+model.exact+' · '+pct(model)+'</td></tr><tr><td>Selección aleatoria</td><td>'+random.tests+'</td><td>'+avg(random)+'</td><td>'+random.signs+'</td><td>'+random.exact+' · '+pct(random)+'</td></tr></tbody></table></div><p class="muted">Referencia teórica de número y signo exactos: 1 entre 120,000 (0.000833%). El historial no garantiza que las frecuencias continúen.</p></section>';
 }
 
+
+function meanSd(values){
+ if(!values.length)return {mean:0,sd:1};
+ const mean=values.reduce((a,b)=>a+b,0)/values.length;
+ const variance=values.reduce((a,b)=>a+(b-mean)*(b-mean),0)/values.length;
+ return {mean,sd:Math.max(1,Math.sqrt(variance))};
+}
+function fibSet(max){
+ const set=new Set([1,2]);let a=1,b=2;
+ while(a+b<=max){const c=a+b;a=b;b=c;set.add(c);}
+ return set;
+}
+function strategyLab(game,draw,history,count=1){
+ const isTris=game==='tris',isZodiac=game==='zodiaco',isChispazo=game==='chispazo';
+ const isDigits=isTris||isZodiac;
+ if(isDigits){
+  const rows=isTris?validTris(history): (history||[]).map(v=>String(typeof v==='string'?v:v.value||'').match(/^(\d{4})\s*[|·-]/)?.[1]).filter(v=>v&&/^\d{4}$/.test(v));
+  const width=isTris?5:4,clean=rows.map(v=>v.slice(-width)),n=clean.length;
+  const freq=Array.from({length:width},()=>Array(10).fill(0)),recent=Array.from({length:width},()=>Array(10).fill(0)),gap=Array.from({length:width},()=>Array(10).fill(n+1));
+  clean.forEach((row,i)=>{for(let p=0;p<width;p++){const d=Number(row[p]);freq[p][d]++;if(i>=Math.max(0,n-19))recent[p][d]++;gap[p][d]=n-1-i;}});
+  const digitRows=[];
+  const rng=seeded(historySeed(clean)+historySeed([game,draw||''])+20261206);
+  for(let i=0;i<1200;i++)digitRows.push(Array.from({length:width},()=>String(Math.floor(rng()*10))).join(''));
+  const fib=new Set([1,2,3,5,8]);
+  const mirrors=d=>String((Number(d)+5)%10);
+  const profiles=Array.from({length:width},(_,p)=>meanSd(clean.map(r=>Number(r[p]))));
+  const scoring=[
+   ['FRECUENCIA POSICIONAL',v=>v.split('').reduce((a,d,p)=>a+Math.log(1+freq[p][Number(d)]),0),'Frecuencia histórica por posición'],
+   ['IMPULSO 20',v=>v.split('').reduce((a,d,p)=>a+Math.log(1+recent[p][Number(d)]),0),'Frecuencia de los últimos 20 registros'],
+   ['MATRIZ FIBONACCI',v=>v.split('').reduce((a,d)=>a+(fib.has(Number(d))?1:0),0),'Presencia de dígitos 1, 2, 3, 5 y 8; heurística experimental'],
+   ['ZONA GAUSSIANA',v=>-v.split('').reduce((a,d,p)=>a+Math.abs(Number(d)-profiles[p].mean)/profiles[p].sd,0),'Cercanía descriptiva a la media y dispersión por posición'],
+   ['POSICIONAL ATRASADO',v=>v.split('').reduce((a,d,p)=>a+gap[p][Number(d)]/(n+1),0),'Antigüedad observada por dígito y posición; no aumenta la probabilidad'],
+   ['ESPEJO + REVERSO',v=>v.split('').reduce((a,d,p)=>a+Math.log(1+freq[p][Number(mirrors(d))]),0)+.25*(new Set(v).size),'Frecuencia de espejos 0↔5…4↔9 y diversidad de cifras']
+  ];
+  return scoring.map(([name,score,description])=>{
+   const ranked=digitRows.map(value=>({value,score:score(value)})).sort((a,b)=>b.score-a.score);
+   const chosen=ranked.slice(0,Math.max(1,Number(count)||1));
+   return {name,description,combinations:chosen.map(x=>x.value),index:chosen[0]?.score??0,unit:'índice relativo'};
+  });
+ }
+ if(isZodiac)return [];
+ const max=isChispazo?28:56,need=isChispazo?5:6;
+ const rows=validNumberRows(history,max,need),n=rows.length,freq=Array(max+1).fill(0),recent=Array(max+1).fill(0),gap=Array(max+1).fill(n+1);
+ rows.forEach((row,i)=>row.forEach(v=>{freq[v]++;if(i>=Math.max(0,n-19))recent[v]++;gap[v]=n-1-i;}));
+ const fib=fibSet(max),allSums=rows.map(r=>r.reduce((a,b)=>a+b,0)),sumProfile=meanSd(allSums);
+ const mirrorFreq=Array(max+1).fill(0);for(let v=1;v<=max;v++)mirrorFreq[v]=freq[max+1-v];
+ const rng=seeded(historySeed(rows.map(r=>r.join(',')))+historySeed([game,draw||''])+260612);
+ const pool=[],seen=new Set();
+ for(let i=0;i<2400;i++){
+  const nums=[],available=Array.from({length:max},(_,j)=>j+1);
+  while(nums.length<need){const idx=Math.floor(rng()*available.length);nums.push(available.splice(idx,1)[0]);}
+  nums.sort((a,b)=>a-b);const key=nums.join('-');if(!seen.has(key)){seen.add(key);pool.push(nums);}
+ }
+ const definitions=[
+  ['FRECUENCIA HISTÓRICA',a=>a.reduce((s,v)=>s+Math.log(1+freq[v]),0),'Frecuencia acumulada de cada número'],
+  ['IMPULSO RECIENTE',a=>a.reduce((s,v)=>s+Math.log(1+recent[v]),0),'Frecuencia de los últimos 20 sorteos'],
+  ['MATRIZ FIBONACCI',a=>a.reduce((s,v)=>s+(fib.has(v)?1:0),0),'Cantidad de números de la sucesión Fibonacci dentro del rango; experimental'],
+  ['ZONA GAUSSIANA',a=>-Math.abs(a.reduce((x,y)=>x+y,0)-sumProfile.mean)/sumProfile.sd,'Cercanía de la suma de la combinación a la media histórica; no es probabilidad'],
+  ['POSICIONAL ATRASADO',a=>a.reduce((s,v)=>s+gap[v]/(n+1),0),'Antigüedad desde la última aparición de cada número'],
+  ['ESPEJO + COBERTURA',a=>a.reduce((s,v)=>s+Math.log(1+mirrorFreq[v]),0)+.15*new Set(a.map(v=>v%10)).size,'Frecuencia de complementos max+1−n y diversidad de terminaciones']
+ ];
+ return definitions.map(([name,score,description])=>{
+  const ranked=pool.map(combination=>({combination,score:score(combination)})).sort((a,b)=>b.score-a.score);
+  const chosen=ranked.slice(0,Math.max(1,Number(count)||1));
+  return {name,description,combinations:chosen.map(x=>x.combination),index:chosen[0]?.score??0,unit:'índice relativo'};
+ });
+}
+
 function analyze(game,draw,history){
  if(game==='tris'){const rows=validTris(history),p=profileTris(rows);return {version:VERSION,game,draw,count:rows.length,window:Math.min(60,rows.length),positions:p.map(x=>({frequency:x.count,recent:x.recent,gap:x.gap})),backtest:backtestTris(rows)};} if(game==='zodiaco'){const rows=(history||[]).map(v=>String(typeof v==='string'?v:v.value||'')).filter(v=>/^\d{4}\s*[|·-]\s*/.test(v));return {version:VERSION,game,count:rows.length,backtest:backtestZodiac(rows)};}
  const max=game==='chispazo'?28:56,need=game==='chispazo'?5:6,rows=validNumberRows(history,max,need),freq=Array(max+1).fill(0);rows.forEach(r=>r.forEach(n=>freq[n]++));
  return {version:VERSION,game,draw,count:rows.length,frequency:freq.slice(1),combinations:weightedNumberRows(history,max,need,10),backtest:backtestNumbers(history,max,need,game)};
 }
-window.NUMERIQ_PREDICTION_ENGINE={version:VERSION,validTris,validNumberRows,generateTris,generateNumbers:weightedNumberRows,generateZodiac,trisStrategies,backtestTris,backtestNumbers,backtestZodiac,analyze};
+window.NUMERIQ_PREDICTION_ENGINE={version:VERSION,validTris,validNumberRows,generateTris,generateNumbers:weightedNumberRows,generateZodiac,trisStrategies,strategyLab,backtestTris,backtestNumbers,backtestZodiac,analyze};
 })();
