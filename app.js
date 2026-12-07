@@ -20,13 +20,13 @@ window.readFileText=readFileText;
 window.parseCSV=parseCSV;
 window.importRows=importRows;
 window.restoreBackup=restoreBackup;
-function persist(skipHitUpdate=false){
+function persist(skipHitUpdate=false,skipComboRender=false){
  const previousRecords=localStorage.getItem(key),previousCombos=localStorage.getItem(comboKey);
  try{
   if(!skipHitUpdate)updateTrackedHits();
   localStorage.setItem(key,JSON.stringify(records));
   localStorage.setItem(comboKey,JSON.stringify(tracked));
-  renderAll();return true;
+  renderAll(skipComboRender);return true;
  }catch(err){
   // Si falla cualquiera de las dos escrituras, intenta restaurar ambas claves.
   try{if(previousRecords===null)localStorage.removeItem(key);else localStorage.setItem(key,previousRecords)}catch(_){}
@@ -395,10 +395,10 @@ function renderCombos(){
   if(!persist()){combo.played=previous;renderCombos()}
  }));
 }
-function renderAll(){
+function renderAll(skipComboRender=false){
  renderHistory();
  renderLatestResults();
- renderCombos();
+ if(!skipComboRender)renderCombos();
  // El panel estadístico puede incluir backtesting y radar entre sorteos.
  // Solo recalcularlo cuando el usuario está viendo esa pestaña.
  if(active&&!$('#statsPane').hidden)updateStatsPanel();
@@ -601,7 +601,7 @@ $('#generateBtn').onclick=()=>{
   const renderRows=(list,offset=0)=>list.map((r,i)=>`<tr><td>#${String(offset+i+1).padStart(2,'0')}</td><td>${escapeHtml(r.name)}</td>${r.value.split('').map(d=>`<td style="text-align:center;padding:6px">${d}</td>`).join('')}</tr>`).join('');
   classified+=`<section class="position-panel" style="grid-column:1/-1"><h3>Familia A · 10 estrategias originales</h3><p class="muted">Se conservan las diez estrategias originales. Cada una usa exclusivamente el historial del sorteo seleccionado.</p><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th>ID</th><th>Estrategia</th><th>R1</th><th>R2</th><th>R3</th><th>R4</th><th>R5</th></tr></thead><tbody>${renderRows(rows)}</tbody></table></div><h3>Familia B · Ventanas históricas</h3><p class="muted">Ocho combinaciones adicionales: dos por ventana de 7, 15, 30 y 60 resultados. Cada ventana usa únicamente el historial anterior del sorteo seleccionado.</p><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th>ID</th><th>Estrategia</th><th>R1</th><th>R2</th><th>R3</th><th>R4</th><th>R5</th></tr></thead><tbody>${renderRows(windowRows,10)}</tbody></table></div><p class="muted">Las 18 combinaciones experimentales se guardan en Centro de Aciertos para comparar su rendimiento. El RADAR 5X permanece como análisis independiente.</p></section>`;
  }
- if(!persist(true)){
+ if(!persist(true,true)){
   tracked=previousTracked;
   $('#generated').innerHTML='<p class="muted">No se pudieron guardar las combinaciones. No se confirmó el guardado; descarga un respaldo y libera espacio antes de intentarlo de nuevo.</p>';
   return;
