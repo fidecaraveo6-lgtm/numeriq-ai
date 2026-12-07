@@ -164,7 +164,7 @@ function backtestNumbers(history,max,need,game){
  if(rows.length<21)return '<section class="position-panel"><h3>Backtesting walk-forward · '+game.toUpperCase()+'</h3><p class="muted">Se requieren al menos 21 resultados válidos; hay '+rows.length+'.</p></section>';
  for(let i=20;i<rows.length;i++){
   const prior=rows.slice(Math.max(0,i-60),i),actual=rows[i];
-  const guess=weightedNumberRows(prior,max,need,1,i*997+31)[0]||[];
+  const guess=weightedNumberRows(prior.map(row=>row.join(' · ')),max,need,1,i*997+31)[0]||[];
   const rng=seeded(historySeed(prior.map(r=>r.join(',')))+i*65537+17),pool=Array.from({length:max},(_,j)=>j+1),baseline=[];
   while(baseline.length<need&&pool.length)baseline.push(pool.splice(pick(Array(pool.length).fill(1),rng),1)[0]);
   const score=(stat,candidate)=>{const hits=candidate.filter(n=>actual.includes(n)).length;stat.tests++;stat.hits+=hits;if(hits===need)stat.exact++;};
