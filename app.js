@@ -500,25 +500,8 @@ function trisWeightsFromHistory(history,windowSize=30){
  });
 }
 function trisCandidatesFromHistory(history,count=1,digits=5,windowSize=30){
- const limit=Math.max(1,Math.min(100,Number(count)||1));
- const positions=trisWeightsFromHistory(history,windowSize).slice(5-digits);
- const ranked=positions.map(row=>row.map((weight,digit)=>({digit,weight}))
-  .sort((a,b)=>b.weight-a.weight||a.digit-b.digit));
- const score=indices=>indices.reduce((total,index,pos)=>total+Math.log(Math.max(1e-9,ranked[pos][index].weight)),0);
- const start=Array(digits).fill(0),frontier=[{indices:start,score:score(start)}],seen=new Set([start.join(',')]),out=[];
- while(out.length<limit&&frontier.length){
-  frontier.sort((a,b)=>b.score-a.score||a.indices.join(',').localeCompare(b.indices.join(',')));
-  const current=frontier.shift();
-  out.push(current.indices.map((rank,pos)=>String(ranked[pos][rank].digit)).join(''));
-  for(let pos=0;pos<digits;pos++){
-   if(current.indices[pos]>=9)continue;
-   const next=current.indices.slice();next[pos]++;
-   const key=next.join(',');
-   if(seen.has(key))continue;
-   seen.add(key);frontier.push({indices:next,score:score(next)});
-  }
- }
- return [...new Set(out)];
+ const engine=window.NUMERIQ_PREDICTION_ENGINE;
+ return engine?engine.generateTris(history,count,digits,windowSize,Date.now()+Math.random()*100000):[];
 }
 function trisStrategyDefinitions(draw,history){
  const matrix=Array.from({length:5},()=>Array(10).fill(0));
@@ -544,57 +527,8 @@ function trisBestFromHistory(history,windowSize=30){
  return trisCandidatesFromHistory(history,1,5,windowSize)[0]||'00000';
 }
 function backtestTris(values){
- // Auditoría cronológica individual de las diez estrategias originales.
- // Cada objetivo se predice solo con los 30 resultados previos del mismo sorteo.
- const rows=values.map(v=>String(v).replace(/\D/g,'')).filter(v=>v.length===5);
- if(rows.length<61)return `<div class="position-panel"><h3>Auditoría individual de estrategias TRIS</h3><p class="muted">Se necesitan al menos 61 resultados válidos; hay ${rows.length}.</p></div>`;
- const names=['E-FALTANTE','A-ATRASADO','C-CALIENTE','F-FRÍO','M-COMÚN','H1-EAC','H2-ACP','H3-ESCALERA','SNIPER ATRASADO','SNIPER POOL'];
- const stats=names.map(name=>({name,tested:0,exact:0,positional:0,unordered:0,ge2:0,ge3:0,ge4:0}));
- const random={tested:0,exact:0,positional:0,unordered:0,ge2:0,ge3:0,ge4:0};
- const windowStats=[7,15,30,60].map(windowSize=>({name:'VENTANA '+windowSize,tested:0,exact:0,positional:0,unordered:0,ge2:0,ge3:0,ge4:0,windowSize}));
- const countUnordered=(a,b)=>{
-  const left=Array(10).fill(0);for(const d of a)left[Number(d)]++;
-  let n=0;for(const d of b){const k=Number(d);if(left[k]>0){n++;left[k]--}}
-  return n;
- };
- const compare=(stat,guess,actual)=>{
-  let pos=0;for(let p=0;p<5;p++)if(guess[p]===actual[p])pos++;
-  const un=countUnordered(guess,actual);
-  stat.tested++;if(guess===actual)stat.exact++;
-  stat.positional+=pos;stat.unordered+=un;
-  if(pos>=2)stat.ge2++;if(pos>=3)stat.ge3++;if(pos>=4)stat.ge4++;
- };
- // Se empieza en 60 para conservar el mismo punto de inicio de la prueba anterior.
- for(let i=60;i<rows.length;i++){
-  const history=rows.slice(Math.max(0,i-30),i),actual=rows[i];
-  const definitions=trisStrategyDefinitions(selectedDraw(),history);
-  definitions.forEach(([name,fn],index)=>{
-   // Se evalúa exactamente la misma regla determinista que usa el generador.
-   const guess=Array.from({length:5},(_,pos)=>{
-    let best=0,bestWeight=-Infinity;
-    for(let digit=0;digit<10;digit++){
-     const weight=fn(pos,digit);
-     if(weight>bestWeight){bestWeight=weight;best=digit}
-    }
-    return String(best);
-   }).join('');
-   compare(stats[index],guess,actual);
-  });
-  // Familia de ventanas: dos combinaciones por ventana, evaluadas en el mismo objetivo.
-  windowStats.forEach(stat=>{
-   const prior=rows.slice(Math.max(0,i-stat.windowSize),i);
-   trisCandidatesFromHistory(prior,2,5,stat.windowSize).forEach(guess=>compare(stat,guess,actual));
-  });
-  // Referencia aleatoria reproducible: un boleto aleatorio por estrategia evaluada.
-  // No se usa Math.random para que el resultado sea repetible entre cargas.
-  let seed=(i+1)*1664525+1013904223;
-  const randomGuess=Array.from({length:5},()=>{seed=(1664525*seed+1013904223)>>>0;return String(Math.floor(seed/4294967296*10))}).join('');
-  compare(random,randomGuess,actual);
- }
- const rate=s=>s.tested?(s.exact/s.tested*100).toFixed(3)+'%':'—';
- const renderRows=list=>list.map(s=>`<tr><td>${s.name}</td><td>${s.tested}</td><td>${(s.positional/s.tested).toFixed(3)} / 5</td><td>${rate(s)}</td><td>${s.ge2}</td><td>${s.ge3}</td><td>${s.ge4}</td><td>${(s.unordered/s.tested).toFixed(3)} / 5</td></tr>`).join('');
- const body=renderRows(stats),windowBody=renderRows(windowStats);
- return `<div class="position-panel"><h3>Auditoría individual · 10 estrategias TRIS</h3><p class="muted">Evaluación cronológica: cada estrategia predice cada resultado usando únicamente los 30 resultados anteriores del mismo sorteo. Para hacer la comparación reproducible, cada estrategia elige el dígito de mayor puntuación por posición; los empates favorecen al dígito menor. Esto evalúa su señal de puntuación, no la variación aleatoria de la generación actual.</p><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th>Estrategia</th><th>Pruebas</th><th>Prom. posición</th><th>Directas</th><th>≥2 pos.</th><th>≥3 pos.</th><th>≥4 pos.</th><th>Prom. sin orden</th></tr></thead><tbody>${body}<tr><td><b>Referencia aleatoria reproducible</b></td><td>${random.tested}</td><td>${(random.positional/random.tested).toFixed(3)} / 5</td><td>${rate(random)}</td><td>${random.ge2}</td><td>${random.ge3}</td><td>${random.ge4}</td><td>${(random.unordered/random.tested).toFixed(3)} / 5</td></tr></tbody></table></div><h4>Familia B · Ventanas históricas (dos combinaciones por ventana)</h4><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th>Ventana</th><th>Pruebas</th><th>Prom. posición</th><th>Directas</th><th>≥2 pos.</th><th>≥3 pos.</th><th>≥4 pos.</th><th>Prom. sin orden</th></tr></thead><tbody>${windowBody}</tbody></table></div><p class="muted">Resultados evaluados: ${random.tested}. Las coincidencias parciales son métricas informativas, no premios. Una ventaja histórica pequeña puede deberse al azar y no garantiza resultados futuros. Las diez estrategias originales y las cuatro ventanas se mantienen como familias separadas. Esta auditoría no modifica el historial.</p></div>`;
+ const engine=window.NUMERIQ_PREDICTION_ENGINE;
+ return engine?engine.backtestTris(values):'<div class="position-panel"><h3>Backtesting</h3><p class="muted">No se pudo cargar el motor 2.6.</p></div>';
 }
 
 function trisCrossBacktest(draw){
@@ -663,7 +597,7 @@ function trisCrossRadar(){
  return compare+`<div class="position-panel"><h3>Radar de coincidencias entre horarios</h3><p class="muted">Compara los resultados de dos horarios en fechas coincidentes. “Dígitos compartidos” cuenta dígitos distintos presentes en ambos resultados; “misma posición” cuenta coincidencias exactas en R1–R5. Se muestran ventanas de 7, 15, 30 y 50 fechas (o las disponibles si hay menos). Es un análisis histórico, no una predicción.</p><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th>Horarios</th>${windows.map(n=>`<th colspan="3">Últimas ${n}</th>`).join('')}</tr><tr><th></th>${windows.map(()=>'<th>Fechas</th><th>Dígitos<br>compartidos</th><th>Misma<br>posición</th>').join('')}</tr></thead><tbody>${pairs.map(p=>`<tr><td>${escapeHtml(p.a)} ↔ ${escapeHtml(p.b)}</td>${windows.map(n=>`<td>${p.stats[n].count}</td><td>${p.stats[n].shared}</td><td>${p.stats[n].positional}</td>`).join('')}</tr>`).join('')}</tbody></table></div></div>`;
 }
 
-function updateStatsPanel(){if(!active)return;const draw=selectedDraw(),orderedEntries=allEntriesFor(active.id,draw).map((e,i)=>({...e,_order:i})).sort((a,b)=>{const da=dateRank(a.date),db=dateRank(b.date);return da&&db?da-db:da?1:db?-1:a._order-b._order}),vals=orderedEntries.map(e=>e.value);const freq={};if(active.id==='tris'||active.id==='zodiaco'){for(let i=0;i<=9;i++)freq[String(i)]=0}else{const max=active.id==='chispazo'?28:56;for(let i=1;i<=max;i++)freq[String(i)]=0}vals.forEach(v=>{if(active.id==='tris'||active.id==='zodiaco'){String(v).replace(/\D/g,'').split('').forEach(d=>freq[d]=(freq[d]||0)+1)}else String(v).split(/[ ·,;\s]+/).forEach(n=>{if(/^\d+$/.test(n)){const k=String(Number(n));if(k in freq)freq[k]++}})});const sorted=Object.entries(freq).sort((a,b)=>b[1]-a[1]||Number(a[0])-Number(b[0]));const hot=sorted.slice(0,5),cold=sorted.slice(-5).reverse();const label=['tris','chispazo'].includes(active.id)?`${active.name} · ${draw}`:active.name;const positionPanel=active.id==='tris'?(()=>{const clean=vals.map(v=>String(v).replace(/\D/g,'')).filter(v=>v.length===5);const rows=Array.from({length:5},(_,pos)=>{const counts=Array(10).fill(0),lastSeen=Array(10).fill(null);clean.forEach((v,idx)=>{const d=Number(v[pos]);counts[d]++;lastSeen[d]=clean.length-idx});const max=Math.max(1,...counts);return `<div class="position-row"><b>R${pos+1}</b>${counts.map((n,d)=>`<span title="Dígito ${d}: ${n} veces${lastSeen[d]===null?'; nunca apareció':`; última aparición hace ${lastSeen[d]-1} resultados`}" style="opacity:${0.55+0.45*n/max}"><strong>${d}</strong><small>${n}</small></span>`).join('')}</div>`}).join('');return `<div class="position-panel"><h3>Matriz posicional TRIS</h3><p class="muted">Frecuencia por dígito y posición. Al tocar una celda verás cuántos resultados han pasado desde su última aparición.</p>${rows}<h4>Matriz Fibonacci 5 × 5 (módulo 10)</h4><div class="position-row fibonacci-grid">${[1,1,2,3,5,8,3,1,4,5,9,4,3,7,0,7,7,4,1,5,6,1,7,8,5].map((n,i)=>`<span title="Fila ${Math.floor(i/5)+1}, columna ${i%5+1}"><strong>${n}</strong></span>`).join('')}</div><p class="muted">Referencia matemática construida con la sucesión de Fibonacci reducida módulo 10. Es una visualización exploratoria, no una regla oficial ni una señal predictiva.</p><p class="muted">La matriz describe el historial seleccionado; una ausencia no hace que un dígito sea más probable en el siguiente sorteo.</p></div>${trisCrossRadar()}`})():'';const melatePanel=['melate','revancha','revanchita'].includes(active.id)?(()=>{const draws=vals.map(v=>String(v).split(/[ ·,;\\s]+/).map(Number).filter(n=>Number.isInteger(n)&&n>=1&&n<=56)).filter(a=>a.length===6);const odd=draws.reduce((s,a)=>s+a.filter(n=>n%2).length,0);const even=draws.reduce((s,a)=>s+a.filter(n=>n%2===0).length,0);const low=draws.reduce((s,a)=>s+a.filter(n=>n<=28).length,0);const high=draws.reduce((s,a)=>s+a.filter(n=>n>28).length,0);const sums=draws.map(a=>a.reduce((s,n)=>s+n,0));const avg=sums.length?(sums.reduce((a,b)=>a+b,0)/sums.length).toFixed(1):'—';const seen=new Set(draws.flat());const coverage=seen.size;const overlap=draws.length>1?draws.slice(1).reduce((sum,d,i)=>sum+d.filter(n=>draws[i].includes(n)).length,0)/(draws.length-1):0;return `<div class="position-panel"><h3>Perfil y cobertura · ${escapeHtml(active.name)}</h3><p class="muted">Análisis exclusivo del historial importado de este juego; no mezcla datos con Melate, Revancha ni Revanchita.</p><div class="freq-grid"><div class="freq-card"><b>Impares / pares</b><p>${odd} / ${even}</p></div><div class="freq-card"><b>1–28 / 29–56</b><p>${low} / ${high}</p></div><div class="freq-card"><b>Suma promedio de 6 números</b><p>${avg}</p></div><div class="freq-card"><b>Sorteos válidos analizados</b><p>${draws.length}</p></div><div class="freq-card"><b>Números distintos vistos</b><p>${coverage} / 56</p></div><div class="freq-card"><b>Repeticiones vs. sorteo anterior</b><p>${overlap.toFixed(2)} promedio</p></div></div><p class="muted">La cobertura cuenta cuántos números distintos aparecen en el historial. La repetición es un resumen descriptivo entre sorteos consecutivos, no una recomendación de apuesta.</p></div>`})():'';const zodiacPanel=active.id==='zodiaco'?(()=>{const rawValues=vals.map(v=>String(v||'').trim());const numbers=rawValues.map(v=>{const paired=zodiacResultParts(v);return paired?paired.number:(/^\d{4}$/.test(v)?v:null)}).filter(Boolean);const complete=rawValues.map(zodiacResultParts).filter(Boolean);const signs=rawValues.map(v=>{const paired=zodiacResultParts(v);if(paired)return paired.sign;return zodiac.find(sign=>norm(sign)===norm(v))||null}).filter(Boolean);const positions=Array.from({length:4},(_,p)=>{const counts=Array(10).fill(0);numbers.forEach(number=>counts[Number(number[p])]++);return `<div class="position-row"><b>R${p+1}</b>${counts.map((n,d)=>`<span title="Dígito ${d}: ${n} veces"><strong>${d}</strong><small>${n}</small></span>`).join('')}</div>`}).join('');const signCounts=zodiac.map(sign=>({sign,count:signs.filter(value=>value===sign).length})).sort((a,b)=>b.count-a.count);return `<div class="position-panel"><h3>Análisis ZODIACO · Número y signo</h3><p class="muted">Se analizan ${numbers.length} números de cuatro cifras; ${complete.length} tienen número y signo juntos. Los signos sin número se cuentan por separado.</p><h4>Frecuencia por posición</h4>${positions}<h4>Frecuencia por signo</h4><div class="freq-list">${signCounts.map(x=>`<span class="freq-chip"><b>${escapeHtml(x.sign)}</b><small>${x.count} veces</small></span>`).join('')}</div></div>`})():'';const backtestPanel=active.id==='tris'?backtestTris(vals):'';const integrityPanel=active.id==='tris'?(()=>{const audit=trisHistoryIntegrity(draw);return audit.duplicates||audit.conflicts?`<section class="position-panel"><h3>Integridad del historial</h3><p class="muted">Se detectaron ${audit.duplicates} duplicados y ${audit.conflicts} fechas con valores contradictorios. ${audit.resolved} conflicto(s) se resolvieron para el análisis usando registros con número/ID de sorteo. ${audit.unresolved} conflicto(s) siguen sin una referencia suficiente. El respaldo original no se modifica.</p></section>`:''})():'';$('#statsContent').innerHTML=`<p><strong>${vals.length}</strong> resultados analizados en ${escapeHtml(label)}.</p>${integrityPanel}${positionPanel}${zodiacPanel}${backtestPanel}${melatePanel}<div class="freq-grid"><div class="freq-card"><h3>🔥 Números calientes</h3><p class="muted">Los cinco dígitos/números más frecuentes del historial importado</p><div class="freq-list">${hot.map(([n,c])=>`<span class="freq-chip hot"><b>${escapeHtml(n)}</b><small>${c} veces</small></span>`).join('')}</div></div><div class="freq-card"><h3>❄️ Números fríos</h3><p class="muted">Los cinco menos frecuentes; incluye valores con cero apariciones</p><div class="freq-list">${cold.map(([n,c])=>`<span class="freq-chip cold"><b>${escapeHtml(n)}</b><small>${c} veces</small></span>`).join('')}</div></div></div><p class="muted">${vals.length?'Las frecuencias se calculan solo con el historial importado.':'Aún no hay resultados importados para este juego/sorteo; se muestran frecuencias en cero.'} Son estadísticas descriptivas, no predicciones ni garantía de premios.</p>`}
+function updateStatsPanel(){if(!active)return;const draw=selectedDraw(),orderedEntries=allEntriesFor(active.id,draw).map((e,i)=>({...e,_order:i})).sort((a,b)=>{const da=dateRank(a.date),db=dateRank(b.date);return da&&db?da-db:da?1:db?-1:a._order-b._order}),vals=orderedEntries.map(e=>e.value);const freq={};if(active.id==='tris'||active.id==='zodiaco'){for(let i=0;i<=9;i++)freq[String(i)]=0}else{const max=active.id==='chispazo'?28:56;for(let i=1;i<=max;i++)freq[String(i)]=0}vals.forEach(v=>{if(active.id==='tris'||active.id==='zodiaco'){String(v).replace(/\D/g,'').split('').forEach(d=>freq[d]=(freq[d]||0)+1)}else String(v).split(/[ ·,;\s]+/).forEach(n=>{if(/^\d+$/.test(n)){const k=String(Number(n));if(k in freq)freq[k]++}})});const sorted=Object.entries(freq).sort((a,b)=>b[1]-a[1]||Number(a[0])-Number(b[0]));const hot=sorted.slice(0,5),cold=sorted.slice(-5).reverse();const label=['tris','chispazo'].includes(active.id)?`${active.name} · ${draw}`:active.name;const positionPanel=active.id==='tris'?(()=>{const clean=vals.map(v=>String(v).replace(/\D/g,'')).filter(v=>v.length===5);const rows=Array.from({length:5},(_,pos)=>{const counts=Array(10).fill(0),lastSeen=Array(10).fill(null);clean.forEach((v,idx)=>{const d=Number(v[pos]);counts[d]++;lastSeen[d]=clean.length-idx});const max=Math.max(1,...counts);return `<div class="position-row"><b>R${pos+1}</b>${counts.map((n,d)=>`<span title="Dígito ${d}: ${n} veces${lastSeen[d]===null?'; nunca apareció':`; última aparición hace ${lastSeen[d]-1} resultados`}" style="opacity:${0.55+0.45*n/max}"><strong>${d}</strong><small>${n}</small></span>`).join('')}</div>`}).join('');return `<div class="position-panel"><h3>Matriz posicional TRIS</h3><p class="muted">Frecuencia por dígito y posición. Al tocar una celda verás cuántos resultados han pasado desde su última aparición.</p>${rows}<h4>Matriz Fibonacci 5 × 5 (módulo 10)</h4><div class="position-row fibonacci-grid">${[1,1,2,3,5,8,3,1,4,5,9,4,3,7,0,7,7,4,1,5,6,1,7,8,5].map((n,i)=>`<span title="Fila ${Math.floor(i/5)+1}, columna ${i%5+1}"><strong>${n}</strong></span>`).join('')}</div><p class="muted">Referencia matemática construida con la sucesión de Fibonacci reducida módulo 10. Es una visualización exploratoria, no una regla oficial ni una señal predictiva.</p><p class="muted">La matriz describe el historial seleccionado; una ausencia no hace que un dígito sea más probable en el siguiente sorteo.</p></div>${trisCrossRadar()}`})():'';const melatePanel=['melate','revancha','revanchita'].includes(active.id)?(()=>{const draws=vals.map(v=>String(v).split(/[ ·,;\\s]+/).map(Number).filter(n=>Number.isInteger(n)&&n>=1&&n<=56)).filter(a=>a.length===6);const odd=draws.reduce((s,a)=>s+a.filter(n=>n%2).length,0);const even=draws.reduce((s,a)=>s+a.filter(n=>n%2===0).length,0);const low=draws.reduce((s,a)=>s+a.filter(n=>n<=28).length,0);const high=draws.reduce((s,a)=>s+a.filter(n=>n>28).length,0);const sums=draws.map(a=>a.reduce((s,n)=>s+n,0));const avg=sums.length?(sums.reduce((a,b)=>a+b,0)/sums.length).toFixed(1):'—';const seen=new Set(draws.flat());const coverage=seen.size;const overlap=draws.length>1?draws.slice(1).reduce((sum,d,i)=>sum+d.filter(n=>draws[i].includes(n)).length,0)/(draws.length-1):0;return `<div class="position-panel"><h3>Perfil y cobertura · ${escapeHtml(active.name)}</h3><p class="muted">Análisis exclusivo del historial importado de este juego; no mezcla datos con Melate, Revancha ni Revanchita.</p><div class="freq-grid"><div class="freq-card"><b>Impares / pares</b><p>${odd} / ${even}</p></div><div class="freq-card"><b>1–28 / 29–56</b><p>${low} / ${high}</p></div><div class="freq-card"><b>Suma promedio de 6 números</b><p>${avg}</p></div><div class="freq-card"><b>Sorteos válidos analizados</b><p>${draws.length}</p></div><div class="freq-card"><b>Números distintos vistos</b><p>${coverage} / 56</p></div><div class="freq-card"><b>Repeticiones vs. sorteo anterior</b><p>${overlap.toFixed(2)} promedio</p></div></div><p class="muted">La cobertura cuenta cuántos números distintos aparecen en el historial. La repetición es un resumen descriptivo entre sorteos consecutivos, no una recomendación de apuesta.</p></div>`})():'';const zodiacPanel=active.id==='zodiaco'?(()=>{const rawValues=vals.map(v=>String(v||'').trim());const numbers=rawValues.map(v=>{const paired=zodiacResultParts(v);return paired?paired.number:(/^\d{4}$/.test(v)?v:null)}).filter(Boolean);const complete=rawValues.map(zodiacResultParts).filter(Boolean);const signs=rawValues.map(v=>{const paired=zodiacResultParts(v);if(paired)return paired.sign;return zodiac.find(sign=>norm(sign)===norm(v))||null}).filter(Boolean);const positions=Array.from({length:4},(_,p)=>{const counts=Array(10).fill(0);numbers.forEach(number=>counts[Number(number[p])]++);return `<div class="position-row"><b>R${p+1}</b>${counts.map((n,d)=>`<span title="Dígito ${d}: ${n} veces"><strong>${d}</strong><small>${n}</small></span>`).join('')}</div>`}).join('');const signCounts=zodiac.map(sign=>({sign,count:signs.filter(value=>value===sign).length})).sort((a,b)=>b.count-a.count);return `<div class="position-panel"><h3>Análisis ZODIACO · Número y signo</h3><p class="muted">Se analizan ${numbers.length} números de cuatro cifras; ${complete.length} tienen número y signo juntos. Los signos sin número se cuentan por separado.</p><h4>Frecuencia por posición</h4>${positions}<h4>Frecuencia por signo</h4><div class="freq-list">${signCounts.map(x=>`<span class="freq-chip"><b>${escapeHtml(x.sign)}</b><small>${x.count} veces</small></span>`).join('')}</div></div>`})():'';const predictionEngine=window.NUMERIQ_PREDICTION_ENGINE;const radarStrategies=predictionEngine.strategyLab(active.id,draw,vals,3);const radarPanel='<section class="position-panel"><h3>RADAR 1825 · seis estrategias</h3><p class="muted">Cada estrategia se calcula solo con el historial seleccionado de '+escapeHtml(label)+'. En Zodiaco se conserva unido el número y su signo. El índice es una puntuación interna relativa, no un porcentaje de acierto.</p><div class="freq-grid">'+radarStrategies.map(st=>'<div class="freq-card"><h4>'+escapeHtml(st.name)+'</h4><p class="muted">'+escapeHtml(st.description)+'</p><div class="freq-list">'+st.combinations.map(v=>'<span class="freq-chip"><b>'+escapeHtml(Array.isArray(v)?v.map(n=>String(n).padStart(2,'0')).join(' · '):v)+'</b></span>').join('')+'</div><small class="muted">Índice relativo: '+Number(st.index).toFixed(2)+'</small></div>').join('')+'</div></section>';const radarAuditPanel=active.id==='zodiaco'?predictionEngine.backtestRadarZodiac(vals):predictionEngine.backtestRadar(active.id,draw,vals);const backtestPanel=active.id==='tris'?backtestTris(vals):active.id==='zodiaco'?predictionEngine.backtestZodiac(vals):active.id==='chispazo'?predictionEngine.backtestNumbers(vals,28,5,'chispazo'):['melate','revancha','revanchita'].includes(active.id)?predictionEngine.backtestNumbers(vals,56,6,active.id):'';const integrityPanel=active.id==='tris'?(()=>{const audit=trisHistoryIntegrity(draw);return audit.duplicates||audit.conflicts?`<section class="position-panel"><h3>Integridad del historial</h3><p class="muted">Se detectaron ${audit.duplicates} duplicados y ${audit.conflicts} fechas con valores contradictorios. ${audit.resolved} conflicto(s) se resolvieron para el análisis usando registros con número/ID de sorteo. ${audit.unresolved} conflicto(s) siguen sin una referencia suficiente. El respaldo original no se modifica.</p></section>`:''})():'';$('#statsContent').innerHTML=`<p><strong>${vals.length}</strong> resultados analizados en ${escapeHtml(label)}.</p>${integrityPanel}${positionPanel}${zodiacPanel}${radarPanel}${radarAuditPanel}${backtestPanel}${melatePanel}<div class="freq-grid"><div class="freq-card"><h3>🔥 Números calientes</h3><p class="muted">Los cinco dígitos/números más frecuentes del historial importado</p><div class="freq-list">${hot.map(([n,c])=>`<span class="freq-chip hot"><b>${escapeHtml(n)}</b><small>${c} veces</small></span>`).join('')}</div></div><div class="freq-card"><h3>❄️ Números fríos</h3><p class="muted">Los cinco menos frecuentes; incluye valores con cero apariciones</p><div class="freq-list">${cold.map(([n,c])=>`<span class="freq-chip cold"><b>${escapeHtml(n)}</b><small>${c} veces</small></span>`).join('')}</div></div></div><p class="muted">${vals.length?'Las frecuencias se calculan solo con el historial importado.':'Aún no hay resultados importados para este juego/sorteo; se muestran frecuencias en cero.'} Son estadísticas descriptivas, no predicciones ni garantía de premios.</p>`}
 document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{showTab(b.dataset.tab);if(b.dataset.tab==='stats')updateStatsPanel()}));$('#trisDraw').addEventListener('change',updateStatsPanel);$('#chispazoDraw').addEventListener('change',updateStatsPanel);$('#mode').addEventListener('change',updateStatsPanel);$('#closeModal').onclick=()=>$('#modal').hidden=true;$('#modal').addEventListener('click',e=>{if(e.target.id==='modal')$('#modal').hidden=true});
 function randUnique(max,n){const s=new Set();while(s.size<n)s.add(1+Math.floor(Math.random()*max));return [...s].sort((a,b)=>a-b)}
 function weightedPick(weights){const total=weights.reduce((a,b)=>a+b,0);if(!total)return Math.floor(Math.random()*weights.length);let r=Math.random()*total;for(let i=0;i<weights.length;i++){r-=weights[i];if(r<0)return i}return weights.length-1}
@@ -679,53 +613,34 @@ function trisPositionWeights(draw,digits){
 }
 function numberWeights(gameId,draw,max){const vals=allEntriesFor(gameId,draw).map(e=>String(e.value));const counts=Array(max).fill(1);vals.forEach(v=>v.split(/[ ·,;\s]+/).forEach(token=>{const n=Number(token);if(Number.isInteger(n)&&n>=1&&n<=max)counts[n-1]++}));return counts}
 function generateOne(){
- const mode=$('#mode').value,draw=selectedDraw();
- if(active.id==='tris'){const d=mode==='3 cifras'?3:mode==='4 cifras'?4:5;if(mode==='Pares')return String(Math.floor(Math.random()*100)).padStart(2,'0');return trisCandidatesFromHistory(trisHistoryForDraw(draw),1,d,30)[0]||'0'.repeat(d)}
- if(active.id==='zodiaco'){const digits=zodiacDigitWeights().map(weights=>String(weightedPick(weights))).join('');const sign=zodiac[weightedPick(zodiacSignWeights())];return `${digits} | ${sign}`;}
- if(active.id==='chispazo'){const weights=numberWeights('chispazo',draw,28),chosen=new Set();while(chosen.size<5){const idx=weightedPick(weights);chosen.add(idx+1)}return [...chosen].sort((a,b)=>a-b).map(n=>String(n).padStart(2,'0')).join(' · ');
+ const mode=$('#mode').value,draw=selectedDraw(),engine=window.NUMERIQ_PREDICTION_ENGINE;
+ if(!engine)throw new Error('No se pudo cargar el motor estadístico 2.6. Actualiza la página.');
+ if(active.id==='tris'){
+  const digits=mode==='3 cifras'?3:mode==='4 cifras'?4:mode==='Pares'?2:5;
+  const history=allEntriesFor('tris',draw).map(e=>String(e.value));
+  return engine.generateTris(history,1,digits,60,Date.now()+Math.random()*1000)[0]||'0'.repeat(digits);
+ }
+ if(active.id==='zodiaco'){
+  const history=allEntriesFor('zodiaco').map(e=>String(e.value));
+  return engine.generateZodiac(history,1,Date.now()+Math.random()*1000)[0]||'0000 | Aries';
+ }
+ if(active.id==='chispazo'){
+  const history=allEntriesFor('chispazo',draw).map(e=>String(e.value));
+  const row=engine.generateNumbers(history,28,5,1,Date.now()+Math.random()*1000)[0]||[1,2,3,4,5];
+  return row.map(n=>String(n).padStart(2,'0')).join(' · ');
  }
  return '';
 }
 // Motor experimental de diez estrategias para TRIS: pondera frecuencia, recencia y ausencia por posición.
 function trisStrategyRows(draw){
-  // La generación y el backtesting comparten exactamente las mismas reglas.
-  // Se usa el historial de los últimos 30 resultados del sorteo seleccionado.
-  const history=trisHistoryForDraw(draw).slice(-30);
-  const strategies=trisStrategyDefinitions(draw,history);
-  return strategies.map(([name,weightFn])=>{
-   let value='';
-   for(let pos=0;pos<5;pos++){
-    let best=0,bestWeight=-Infinity;
-    for(let digit=0;digit<10;digit++){
-     const weight=weightFn(pos,digit);
-     if(weight>bestWeight){bestWeight=weight;best=digit}
-    }
-    value+=String(best);
-   }
-   return {name,value};
-  });
+ const history=allEntriesFor('tris',draw).map(e=>String(e.value));
+ return window.NUMERIQ_PREDICTION_ENGINE.trisStrategies(history,60);
 }
 
 // Genera combinaciones de 6 números con cobertura y diversidad entre jugadas.
 function generateMelateCoverage(gameId,count){
- const weights=numberWeights(gameId,'',56),chosenRows=[],used=new Set();
- const target=Math.max(1,Math.min(30,count));
- for(let k=0;k<target;k++){
-  let best=null,bestScore=-Infinity;
-  for(let attempt=0;attempt<80;attempt++){
-   const set=new Set();
-   while(set.size<6){const adjusted=weights.map((w,i)=>w*(used.has(i+1)?0.62:1));set.add(weightedPick(adjusted)+1)}
-   const nums=[...set].sort((a,b)=>a-b);
-   const overlap=chosenRows.length?Math.max(...chosenRows.map(row=>row.filter(n=>set.has(n)).length)):0;
-   const sum=nums.reduce((a,b)=>a+b,0),odd=nums.filter(n=>n%2).length;
-   const balancePenalty=Math.abs(odd-3)*1.8+Math.abs(sum-171)/55;
-   const score=nums.reduce((a,n)=>a+Math.log(weights[n-1]),0)-overlap*2.4-balancePenalty;
-   if(score>bestScore&&!chosenRows.some(row=>row.every((n,i)=>n===nums[i]))){best=nums;bestScore=score}
-  }
-  if(!best)break;
-  chosenRows.push(best);best.forEach(n=>used.add(n));
- }
- return chosenRows;
+ const history=allEntriesFor(gameId,'').map(e=>String(e.value));
+ return window.NUMERIQ_PREDICTION_ENGINE.generateNumbers(history,56,6,Math.min(30,count),Date.now()+Math.random()*1000);
 }
 $('#generateBtn').onclick=()=>{
  const n=Math.max(1,Math.min(100,Number($('#amount').value)||10)),draw=selectedDraw(),mode=$('#mode').value,gameLabel=active.name;
@@ -740,8 +655,7 @@ $('#generateBtn').onclick=()=>{
   coveragePanel=`<section class="position-panel" style="grid-column:1/-1"><h3>Cobertura inteligente · ${escapeHtml(active.name)}</h3><p class="muted">${rows.length} jugadas · ${unique.size} números distintos cubiertos de 56. El algoritmo favorece diversidad entre jugadas y equilibrio descriptivo.</p><p class="muted">La cobertura no aumenta la probabilidad matemática de una combinación individual ni garantiza premios.</p></section>`;
  }else if(active.id==='tris'){
   if(mode==='Pares'){
-   const unique=new Set();while(unique.size<n)unique.add(String(Math.floor(Math.random()*100)).padStart(2,'0'));
-   out=[...unique];
+   out=window.NUMERIQ_PREDICTION_ENGINE.generateTris(trisHistoryForDraw(draw),n,2,60,Date.now()+Math.random()*100000);
   }else{
    const digits=mode==='3 cifras'?3:mode==='4 cifras'?4:5;
    out=trisCandidatesFromHistory(trisHistoryForDraw(draw),n,digits,30);
@@ -753,7 +667,10 @@ $('#generateBtn').onclick=()=>{
  const previousTracked=tracked;
  tracked=tracked.slice();
  out.forEach(value=>tracked.push({id:`${now}-${Math.random().toString(36).slice(2,8)}`,gameId:active.id,gameLabel,draw,mode,value,createdAt:now,recordType:'generated'}));
- let classified='';
+ const radarHistory=allEntriesFor(active.id,['tris','chispazo'].includes(active.id)?draw:'').map(e=>String(e.value));
+ const radarRows=window.NUMERIQ_PREDICTION_ENGINE.strategyLab(active.id,draw,radarHistory,1);
+ radarRows.forEach((row,i)=>tracked.push({id:`${now}-radar1825-${i}-${Math.random().toString(36).slice(2,6)}`,gameId:active.id,gameLabel,draw,mode,value:row.combinations[0],createdAt:now,strategy:row.name,recordType:'experiment',strategyFamily:'radar1825'}));
+ let classified=`<section class="position-panel" style="grid-column:1/-1"><h3>RADAR 1825 · seis motores independientes</h3><p class="muted">Una propuesta por estrategia, calculada con el histórico de este juego/sorteo. Se guardan en Centro de Aciertos como experimentos para auditar su rendimiento por separado.</p><div class="freq-grid">${radarRows.map(row=>'<div class="freq-card"><h4>'+escapeHtml(row.name)+'</h4><div class="combo">'+escapeHtml(Array.isArray(row.combinations[0])?row.combinations[0].map(v=>String(v).padStart(2,'0')).join(' · '):row.combinations[0])+'</div><small class="muted">Índice relativo: '+Number(row.index).toFixed(2)+'</small></div>').join('')}</div><p class="muted">Los índices son puntuaciones internas, no probabilidades de ganar.</p></section>`;
  if(active.id==='tris'&&mode==='5 cifras'){
   // Familia A: diez estrategias originales, conservadas sin cambios.
   const rows=trisStrategyRows(draw);
@@ -762,7 +679,7 @@ $('#generateBtn').onclick=()=>{
   const windowRows=[7,15,30,60].flatMap(windowSize=>trisCandidatesFromHistory(trisHistoryForDraw(draw),2,5,windowSize).map((value,index)=>({name:`VENTANA ${windowSize} · COMBO ${index+1}`,value,windowSize})));
   windowRows.forEach((r,i)=>tracked.push({id:`${now}-window-${r.windowSize}-${i}-${Math.random().toString(36).slice(2,6)}`,gameId:'tris',gameLabel:'TRIS',draw,mode:'5 cifras',value:r.value,createdAt:now,strategy:r.name,recordType:'experiment',strategyFamily:'window',windowSize:r.windowSize}));
   const renderRows=(list,offset=0)=>list.map((r,i)=>`<tr><td>#${String(offset+i+1).padStart(2,'0')}</td><td>${escapeHtml(r.name)}</td>${r.value.split('').map(d=>`<td style="text-align:center;padding:6px">${d}</td>`).join('')}</tr>`).join('');
-  classified=`<section class="position-panel" style="grid-column:1/-1"><h3>Familia A · 10 estrategias originales</h3><p class="muted">Se conservan las diez estrategias originales. Cada una usa exclusivamente el historial del sorteo seleccionado.</p><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th>ID</th><th>Estrategia</th><th>R1</th><th>R2</th><th>R3</th><th>R4</th><th>R5</th></tr></thead><tbody>${renderRows(rows)}</tbody></table></div><h3>Familia B · Ventanas históricas</h3><p class="muted">Ocho combinaciones adicionales: dos por ventana de 7, 15, 30 y 60 resultados. Cada ventana usa únicamente el historial anterior del sorteo seleccionado.</p><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th>ID</th><th>Estrategia</th><th>R1</th><th>R2</th><th>R3</th><th>R4</th><th>R5</th></tr></thead><tbody>${renderRows(windowRows,10)}</tbody></table></div><p class="muted">Las 18 combinaciones experimentales se guardan en Centro de Aciertos para comparar su rendimiento. El RADAR 5X permanece como análisis independiente.</p></section>`;
+  classified+=`<section class="position-panel" style="grid-column:1/-1"><h3>Familia A · 10 estrategias originales</h3><p class="muted">Se conservan las diez estrategias originales. Cada una usa exclusivamente el historial del sorteo seleccionado.</p><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th>ID</th><th>Estrategia</th><th>R1</th><th>R2</th><th>R3</th><th>R4</th><th>R5</th></tr></thead><tbody>${renderRows(rows)}</tbody></table></div><h3>Familia B · Ventanas históricas</h3><p class="muted">Ocho combinaciones adicionales: dos por ventana de 7, 15, 30 y 60 resultados. Cada ventana usa únicamente el historial anterior del sorteo seleccionado.</p><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th>ID</th><th>Estrategia</th><th>R1</th><th>R2</th><th>R3</th><th>R4</th><th>R5</th></tr></thead><tbody>${renderRows(windowRows,10)}</tbody></table></div><p class="muted">Las 18 combinaciones experimentales se guardan en Centro de Aciertos para comparar su rendimiento. El RADAR 5X permanece como análisis independiente.</p></section>`;
  }
  if(!persist()){
   tracked=previousTracked;
