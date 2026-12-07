@@ -49,6 +49,7 @@ async function requestPersistentStorage(){
  }catch(err){if(status)status.textContent='No se pudo solicitar almacenamiento persistente: '+err.message}
  await checkStorageHealth();
 }
+function readFileText(file){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||''));reader.onerror=()=>reject(new Error('El teléfono no pudo leer el archivo.'));reader.onabort=()=>reject(new Error('Lectura cancelada.'));reader.readAsText(file,'UTF-8')})}
 function exportBackup(){
  const payload={app:'NUMERIQ AI',version:2,createdAt:new Date().toISOString(),records,tracked};
  const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});
@@ -57,95 +58,7 @@ function exportBackup(){
 document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
  const status=$('#backupStatus');if(status)status.textContent='Copia de seguridad descargada. Guárdala fuera del teléfono para proteger tus datos.';
 }
-async function restoreBackup(file){
- const status=$('#importStatus');
- const previousRecords=localStorage.getItem(key);
- const previousCombos=localStorage.getItem(comboKey);
- if(status)status.textContent='Leyendo y combinando el respaldo en segundo plano… No cierres esta página.';
- await new Promise(resolve=>setTimeout(resolve,60));
-
- // El Worker lee el archivo, valida y combina allí mismo. Solo devuelve
- // cadenas JSON finales para evitar clonar miles de objetos en el hilo visual.
- const workerSource=[
-  'self.onmessage = async function(event) {',
-  ' const data = event.data || {};',
-  ' try {',
-  '  const backupText = await new Promise((resolve, reject) => {',
-  '   const reader = new FileReader();',
-  '   reader.onload = () => resolve(String(reader.result || ""));',
-  '   reader.onerror = () => reject(new Error("No se pudo leer el archivo JSON."));',
-  '   reader.readAsText(data.file);',
-  '  });',
-  '  const payload = JSON.parse(backupText);',
-  '  if (!payload || payload.app !== "NUMERIQ AI" || !Array.isArray(payload.records) || !Array.isArray(payload.tracked)) throw new Error("El archivo no es una copia de seguridad válida de NUMERIQ AI.");',
-  '  if (!payload.records.length) throw new Error("El respaldo no contiene historiales para restaurar.");',
-  '  const currentRecords = data.currentRecordsText ? JSON.parse(data.currentRecordsText) : [];',
-  '  const currentTracked = data.currentTrackedText ? JSON.parse(data.currentTrackedText) : [];',
-  '  if (!Array.isArray(currentRecords) || !Array.isArray(currentTracked)) throw new Error("El historial actual no tiene un formato válido. No se modificó ningún dato.");',
-  '  const groupKey = r => [r.gameId || "", r.draw || "", r.mode || "", r.file || ""].join("|");',
-  '  const entryList = r => Array.isArray(r.entries) ? r.entries : (Array.isArray(r.values) ? r.values : []).map(value => ({value, date:r.date || ""}));',
-  '  const entryKey = e => [e.drawNo || e.sourceId || "", e.date || "", e.value !== undefined ? e.value : e].join("|");',
-  '  const mergedRecords = new Map();',
-  '  for (const list of [currentRecords, payload.records]) {',
-  '   for (const r of list) {',
-  '    if (!r || typeof r !== "object" || !r.gameId) continue;',
-  '    const k = groupKey(r), existing = mergedRecords.get(k);',
-  '    if (!existing) {',
-  '     mergedRecords.set(k, {...r, entries:entryList(r).filter(e => e && e.value !== undefined).map(e => ({...e}))});',
-  '    } else {',
-  '     const entries = new Map(entryList(existing).filter(e => e && e.value !== undefined).map(e => [entryKey(e), e]));',
-  '     for (const e of entryList(r)) { if (e && e.value !== undefined) { const ek = entryKey(e); if (!entries.has(ek)) entries.set(ek, {...e}); } }',
-  '     const combined = [...entries.values()];',
-  '     mergedRecords.set(k, {...existing, ...r, entries:combined, values:combined.map(e => String(e.value)), count:combined.length});',
-  '    }',
-  '   }',
-  '  }',
-  '  const comboKeyFn = c => [c.gameId || "", c.draw || "", c.mode || "", c.value || "", c.createdAt || "", c.strategy || ""].join("|");',
-  '  const mergedTracked = new Map(currentTracked.filter(c => c && typeof c === "object").map(c => [comboKeyFn(c), c]));',
-  '  for (const c of payload.tracked.filter(c => c && typeof c === "object")) { if (!mergedTracked.has(comboKeyFn(c))) mergedTracked.set(comboKeyFn(c), c); }',
-  '  const recordsText = JSON.stringify([...mergedRecords.values()]);',
-  '  const trackedText = JSON.stringify([...mergedTracked.values()]);',
-  '  self.postMessage({ok:true, recordsText, trackedText, recordGroups:mergedRecords.size, combinations:mergedTracked.size});',
-  ' } catch (error) { self.postMessage({ok:false, error:error && error.message ? error.message : "No se pudo procesar el respaldo."}); }',
-  '};'
- ].join('\n');
-
- const workerUrl=URL.createObjectURL(new Blob([workerSource],{type:'text/javascript'}));
- let worker;
- let result;
- try{
-  result=await new Promise((resolve,reject)=>{
-   try{worker=new Worker(workerUrl)}catch(error){reject(new Error('No se pudo iniciar el lector del respaldo: '+error.message));return}
-   worker.onmessage=event=>resolve(event.data||{ok:false,error:'El lector no devolvió una respuesta.'});
-   worker.onerror=()=>reject(new Error('Falló el procesamiento del respaldo en segundo plano. No se modificó ningún dato.'));
-   try{
-    worker.postMessage({
-     file,
-     currentRecordsText:previousRecords===null?'[]':previousRecords,
-     currentTrackedText:previousCombos===null?'[]':previousCombos
-    });
-   }catch(error){reject(new Error('No se pudo enviar el archivo al lector: '+error.message));}
-  });
- }finally{
-  if(worker)worker.terminate();
-  URL.revokeObjectURL(workerUrl);
- }
- if(!result||!result.ok)throw new Error(result&&result.error?result.error:'No se pudo validar el respaldo.');
-
- try{
-  localStorage.setItem(key,result.recordsText);
-  localStorage.setItem(comboKey,result.trackedText);
- }catch(err){
-  // Si una de las dos escrituras falla, restaurar exactamente las cadenas previas.
-  try{if(previousRecords===null)localStorage.removeItem(key);else localStorage.setItem(key,previousRecords)}catch(_){}
-  try{if(previousCombos===null)localStorage.removeItem(comboKey);else localStorage.setItem(comboKey,previousCombos)}catch(_){}
-  throw new Error('No se pudo guardar el respaldo: '+err.message+'. Los datos anteriores se conservaron cuando el navegador lo permitió.');
- }
-
- if(status)status.textContent='Respaldo combinado y guardado: '+result.recordGroups+' grupos de historial y '+result.combinations+' combinaciones. Actualizando la pantalla…';
- await new Promise(resolve=>setTimeout(resolve,180));
- location.reload();
-}
+async function restoreBackup(file){const status=$('#backupStatus'),prevR=localStorage.getItem(key),prevC=localStorage.getItem(comboKey);if(status)status.textContent='Leyendo respaldo…';const p=JSON.parse(await readFileText(file));if(!p||p.app!=='NUMERIQ AI'||!Array.isArray(p.records)||!Array.isArray(p.tracked))throw Error('El JSON no es un respaldo válido de NUMERIQ AI.');const curR=prevR?JSON.parse(prevR):[],curC=prevC?JSON.parse(prevC):[];const g=r=>[r.gameId||'',r.draw||'',r.mode||'',r.file||''].join('|'),es=r=>Array.isArray(r.entries)?r.entries:(r.values||[]).map(value=>({value,date:r.date||''})),ek=e=>[e.drawNo||e.sourceId||'',e.date||'',e.value].join('|'),m=new Map();for(const list of [curR,p.records])for(const r of list){if(!r||!r.gameId)continue;const k=g(r),old=m.get(k);if(!old){const entries=es(r).filter(e=>e&&e.value!==undefined);m.set(k,{...r,entries,values:entries.map(e=>String(e.value)),count:entries.length})}else{const em=new Map(es(old).filter(e=>e&&e.value!==undefined).map(e=>[ek(e),e]));for(const e of es(r))if(e&&e.value!==undefined&&!em.has(ek(e)))em.set(ek(e),e);const entries=[...em.values()];m.set(k,{...old,...r,entries,values:entries.map(e=>String(e.value)),count:entries.length})}}const ck=x=>[x.gameId||'',x.draw||'',x.mode||'',x.value||'',x.createdAt||'',x.strategy||''].join('|'),cm=new Map(curC.filter(Boolean).map(x=>[ck(x),x]));for(const x of p.tracked)if(x&&!cm.has(ck(x)))cm.set(ck(x),x);try{localStorage.setItem(key,JSON.stringify([...m.values()]));localStorage.setItem(comboKey,JSON.stringify([...cm.values()]))}catch(err){try{if(prevR===null)localStorage.removeItem(key);else localStorage.setItem(key,prevR)}catch(_){}try{if(prevC===null)localStorage.removeItem(comboKey);else localStorage.setItem(comboKey,prevC)}catch(_){}throw Error('No se pudo guardar el respaldo: '+err.message)}if(status)status.textContent='Respaldo combinado. Actualizando…';await new Promise(r=>setTimeout(r,120));location.reload()}
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function norm(s){return String(s??'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim()}
 
@@ -802,7 +715,7 @@ function updateTrackedHits(){
 }
 $('#syncTrisBtn')?.addEventListener('click',syncOfficialTris);
 $('#importGame').addEventListener('change',()=>{$('#importDrawWrap').hidden=!['tris','chispazo'].includes($('#importGame').value);$('#importDrawLabel').textContent=$('#importGame').value==='chispazo'?'Sorteo Chispazo del archivo':'Sorteo TRIS del archivo';$('#importDraw').innerHTML=($('#importGame').value==='chispazo'?chispazoDraws:trisDraws).map(m=>`<option>${m}</option>`).join('')});
-$('#csvFile').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{const rows=parseCSV(await f.text());importRows(rows,f.name,$('#importGame').value,$('#importDraw').value)}catch(err){$('#importStatus').textContent=`No se pudo procesar el CSV: ${err.message}`}e.target.value=''});
+$('#csvFile').addEventListener('change',async e=>{const f=e.target.files&&e.target.files[0],status=$('#importStatus');if(!f)return;if(status)status.textContent='Archivo seleccionado: '+f.name+'. Leyendo…';try{const raw=await readFileText(f);if(status)status.textContent='Archivo leído. Analizando…';importRows(parseCSV(raw),f.name,$('#importGame').value,$('#importDraw').value)}catch(err){if(status)status.textContent='Error CSV: '+(err.message||String(err));console.error(err)}finally{e.target.value=''}});
 $('#clearBtn').onclick=()=>{if(confirm('¿Borrar todos los registros históricos importados guardados en este dispositivo? Las combinaciones guardadas no se borrarán.')){const previousRecords=records;records=[];if(!persist()){records=previousRecords;$('#importStatus').textContent='No se pudo borrar el historial porque no fue posible guardar el cambio. Tus datos anteriores se conservaron.';return}$('#importStatus').textContent='Historial importado borrado.'}};
 
 $('#backupExportBtn').addEventListener('click',exportBackup);
@@ -810,16 +723,6 @@ $('#backupImportBtn').addEventListener('click',()=>$('#backupFile').click());
 $('#storageProtectBtn').addEventListener('click',requestPersistentStorage);
 $('#storageCheckBtn').addEventListener('click',checkStorageHealth);
 checkStorageHealth();
-$('#backupFile').addEventListener('change',async e=>{
- const file=e.target.files&&e.target.files[0],status=$('#backupStatus');
- if(!file){if(status)status.textContent='No se seleccionó ningún archivo.';return}
- if(status)status.textContent=`Archivo seleccionado: ${file.name} (${(file.size/1024).toFixed(1)} KB). Validando respaldo…`;
- try{
-  if(!/\.json$/i.test(file.name)&&file.type!=='application/json')throw Error('Selecciona el archivo de respaldo .json de NUMERIQ AI.');
-  if(file.size>25*1024*1024)throw Error('El archivo supera 25 MB. No se modificó ningún dato.');
-  await restoreBackup(file);
- }catch(err){
-  if(status)status.textContent='No se pudo restaurar el respaldo: '+(err&&err.message?err.message:String(err));
- }finally{e.target.value=''}
-});
+$('#backupFile').addEventListener('change',async e=>{const f=e.target.files&&e.target.files[0],status=$('#backupStatus');if(!f)return;if(status)status.textContent='Archivo seleccionado: '+f.name+'. Leyendo respaldo…';try{if(!/\.json$/i.test(f.name)&&f.type!=='application/json')throw Error('Selecciona un JSON de respaldo de NUMERIQ AI.');if(f.size>25*1024*1024)throw Error('El archivo supera 25 MB.');await restoreBackup(f)}catch(err){if(status)status.textContent='Error al restaurar: '+(err.message||String(err));console.error(err)}finally{e.target.value=''}});
+
 renderAll();window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e;$('#installBtn').hidden=false});$('#installBtn').onclick=async()=>{if(deferredPrompt){deferredPrompt.prompt();await deferredPrompt.userChoice;deferredPrompt=null;$('#installBtn').hidden=true}};if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
