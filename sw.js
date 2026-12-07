@@ -1,15 +1,15 @@
-const CACHE = 'numeriq-ai-v2-6-4';
+const CACHE = 'numeriq-ai-v2-6-5';
 const ASSETS = [
   './',
   './index.html',
   './nav.js?v=2.4.9',
   './radar-melate.js?v=1.0.0',
-  './styles.css?v=2.6.1',
-  './prediction-core.js?v=2.6.1',
-  './app.js?v=2.6.3',
+  './styles.css?v=2.6.4',
+  './prediction-core.js?v=2.6.4',
+  './app.js?v=2.6.4',
   './radar.js?v=1.0.0',
   './lab.js?v=2.4.9',
-  './motor-inteligente.js?v=2.6.1',
+  './motor-inteligente.js?v=2.6.4',
   './manual-entry.js?v=1.0.0',
   './manifest.json',
   './icon.svg',
