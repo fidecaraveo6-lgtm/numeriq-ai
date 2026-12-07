@@ -635,15 +635,15 @@ function generateOne(){
  if(active.id==='tris'){
   const digits=mode==='3 cifras'?3:mode==='4 cifras'?4:mode==='Pares'?2:5;
   const history=allEntriesFor('tris',draw).map(e=>String(e.value));
-  return engine.generateTris(history,1,digits,60)[0]||'0'.repeat(digits);
+  return engine.generateTris(history,1,digits,60,Date.now()+Math.random()*1000)[0]||'0'.repeat(digits);
  }
  if(active.id==='zodiaco'){
   const history=allEntriesFor('zodiaco').map(e=>String(e.value));
-  return engine.generateZodiac(history,1)[0]||'0000 | Aries';
+  return engine.generateZodiac(history,1,Date.now()+Math.random()*1000)[0]||'0000 | Aries';
  }
  if(active.id==='chispazo'){
   const history=allEntriesFor('chispazo',draw).map(e=>String(e.value));
-  const row=engine.generateNumbers(history,28,5,1)[0]||[1,2,3,4,5];
+  const row=engine.generateNumbers(history,28,5,1,Date.now()+Math.random()*1000)[0]||[1,2,3,4,5];
   return row.map(n=>String(n).padStart(2,'0')).join(' · ');
  }
  return '';
@@ -657,7 +657,7 @@ function trisStrategyRows(draw){
 // Genera combinaciones de 6 números con cobertura y diversidad entre jugadas.
 function generateMelateCoverage(gameId,count){
  const history=allEntriesFor(gameId,'').map(e=>String(e.value));
- return window.NUMERIQ_PREDICTION_ENGINE.generateNumbers(history,56,6,Math.min(30,count));
+ return window.NUMERIQ_PREDICTION_ENGINE.generateNumbers(history,56,6,Math.min(30,count),Date.now()+Math.random()*1000);
 }
 $('#generateBtn').onclick=()=>{
  const n=Math.max(1,Math.min(100,Number($('#amount').value)||10)),draw=selectedDraw(),mode=$('#mode').value,gameLabel=active.name;
