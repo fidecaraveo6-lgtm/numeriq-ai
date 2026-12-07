@@ -157,10 +157,41 @@ function backtestTris(history){
  const baseRate='0.001%'; // 1/100,000
  return '<section class="position-panel"><h3>Backtesting walk-forward · TRIS</h3><p class="muted">Cada fila de prueba se pronostica usando solo resultados anteriores. Muestra: '+Math.max(0,rows.length-30)+' sorteos evaluados; ventana de entrenamiento máxima: 60. Se compara el promedio de posiciones y la coincidencia exacta contra una referencia aleatoria reproducible.</p><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th>Modelo</th><th>Pruebas</th><th>Posiciones / 5</th><th>Exactas</th><th>Dígitos sin orden / 5</th></tr></thead><tbody>'+rowsHtml(stats)+'<tr><td><b>Referencia aleatoria</b></td><td>'+random.tests+'</td><td>'+(random.tests?(random.pos/random.tests).toFixed(3):'—')+' / 5</td><td>'+(random.tests?(100*random.exact/random.tests).toFixed(3):'—')+'%</td><td>'+(random.tests?(random.unordered/random.tests).toFixed(3):'—')+' / 5</td></tr>'+rowsHtml(windows)+'</tbody></table></div><p class="muted">Referencia teórica de coincidencia exacta para 5 cifras: '+baseRate+'. El backtesting no garantiza que un patrón histórico continúe; las coincidencias parciales no son premios.</p></section>';
 }
-function analyze(game,draw,history){
- if(game==='tris'){const rows=validTris(history),p=profileTris(rows);return {version:VERSION,game,draw,count:rows.length,window:Math.min(60,rows.length),positions:p.map(x=>({frequency:x.count,recent:x.recent,gap:x.gap})),backtest:backtestTris(rows)};}
- const max=game==='chispazo'?28:56,need=game==='chispazo'?5:6,rows=validNumberRows(history,max,need),freq=Array(max+1).fill(0);rows.forEach(r=>r.forEach(n=>freq[n]++));
- return {version:VERSION,game,draw,count:rows.length,frequency:freq.slice(1),combinations:weightedNumberRows(history,max,need,10)};
+
+function chooseCount(n,k){let x=1;for(let i=1;i<=k;i++)x=x*(n-k+i)/i;return x;}
+function backtestNumbers(history,max,need,game){
+ const rows=validNumberRows(history,max,need),model={tests:0,exact:0,hits:0},random={tests:0,exact:0,hits:0};
+ if(rows.length<21)return '<section class="position-panel"><h3>Backtesting walk-forward · '+game.toUpperCase()+'</h3><p class="muted">Se requieren al menos 21 resultados válidos; hay '+rows.length+'.</p></section>';
+ for(let i=20;i<rows.length;i++){
+  const prior=rows.slice(Math.max(0,i-60),i),actual=rows[i];
+  const guess=weightedNumberRows(prior,max,need,1,i*997+31)[0]||[];
+  const rng=seeded(historySeed(prior.map(r=>r.join(',')))+i*65537+17),pool=Array.from({length:max},(_,j)=>j+1),baseline=[];
+  while(baseline.length<need&&pool.length)baseline.push(pool.splice(pick(Array(pool.length).fill(1),rng),1)[0]);
+  const score=(stat,candidate)=>{const hits=candidate.filter(n=>actual.includes(n)).length;stat.tests++;stat.hits+=hits;if(hits===need)stat.exact++;};
+  score(model,guess);score(random,baseline);
+ }
+ const pct=s=>s.tests?(100*s.exact/s.tests).toFixed(4)+'%':'—',avg=s=>s.tests?(s.hits/s.tests).toFixed(3):'—';
+ const theoretical=(100/chooseCount(max,need)).toFixed(6)+'%';
+ return '<section class="position-panel"><h3>Backtesting walk-forward · '+game.toUpperCase()+'</h3><p class="muted">Cada combinación se genera con un máximo de 60 resultados anteriores; se compara con el siguiente resultado real. El historial se mantiene separado por juego y sorteo.</p><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th>Referencia</th><th>Pruebas</th><th>Aciertos promedio</th><th>Combinación exacta</th></tr></thead><tbody><tr><td>Motor estadístico</td><td>'+model.tests+'</td><td>'+avg(model)+'</td><td>'+model.exact+' · '+pct(model)+'</td></tr><tr><td>Selección aleatoria</td><td>'+random.tests+'</td><td>'+avg(random)+'</td><td>'+random.exact+' · '+pct(random)+'</td></tr></tbody></table></div><p class="muted">Promedio teórico de coincidencias sin orden: '+(need*need/max).toFixed(3)+' de '+need+'. Probabilidad teórica de combinación exacta: '+theoretical+'. Una diferencia histórica no demuestra ventaja futura.</p></section>';
 }
-window.NUMERIQ_PREDICTION_ENGINE={version:VERSION,validTris,validNumberRows,generateTris,generateNumbers:weightedNumberRows,generateZodiac,trisStrategies,backtestTris,analyze};
+function backtestZodiac(history){
+ const parse=v=>{const m=String(v??'').match(/^(\d{4})\s*[|·-]\s*(Aries|Tauro|Géminis|Cáncer|Leo|Virgo|Libra|Escorpio|Sagitario|Capricornio|Acuario|Piscis)$/i);return m?{number:m[1],sign:m[2]}:null;};
+ const rows=(history||[]).map(v=>parse(typeof v==='string'?v:v.value)).filter(Boolean),model={tests:0,exact:0,digits:0,signs:0},random={tests:0,exact:0,digits:0,signs:0};
+ if(rows.length<21)return '<section class="position-panel"><h3>Backtesting walk-forward · ZODIACO</h3><p class="muted">Se requieren al menos 21 resultados completos con número y signo; hay '+rows.length+'.</p></section>';
+ const signs=['Aries','Tauro','Géminis','Cáncer','Leo','Virgo','Libra','Escorpio','Sagitario','Capricornio','Acuario','Piscis'];
+ for(let i=20;i<rows.length;i++){
+  const prior=rows.slice(Math.max(0,i-60),i).map(x=>x.number+' | '+x.sign),actual=rows[i],guess=parse(generateZodiac(prior,1,i*4099+13)[0]);
+  const rng=seeded(i*65537+99),randomGuess={number:Array.from({length:4},()=>String(Math.floor(rng()*10))).join(''),sign:signs[Math.floor(rng()*12)]};
+  [[model,guess],[random,randomGuess]].forEach(([stat,candidate])=>{if(!candidate)return;let d=0;for(let p=0;p<4;p++)if(candidate.number[p]===actual.number[p])d++;const sign=candidate.sign.toLowerCase()===actual.sign.toLowerCase();stat.tests++;stat.digits+=d;stat.signs+=sign?1:0;if(d===4&&sign)stat.exact++;});
+ }
+ const pct=s=>s.tests?(100*s.exact/s.tests).toFixed(4)+'%':'—',avg=s=>s.tests?(s.digits/s.tests).toFixed(3):'—';
+ return '<section class="position-panel"><h3>Backtesting walk-forward · ZODIACO</h3><p class="muted">Cada prueba usa solo los 60 resultados completos anteriores. Se miden por separado los dígitos en posición, el signo y la coincidencia total.</p><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th>Referencia</th><th>Pruebas</th><th>Dígitos promedio / 4</th><th>Signo</th><th>Número + signo exactos</th></tr></thead><tbody><tr><td>Motor estadístico</td><td>'+model.tests+'</td><td>'+avg(model)+'</td><td>'+model.signs+'</td><td>'+model.exact+' · '+pct(model)+'</td></tr><tr><td>Selección aleatoria</td><td>'+random.tests+'</td><td>'+avg(random)+'</td><td>'+random.signs+'</td><td>'+random.exact+' · '+pct(random)+'</td></tr></tbody></table></div><p class="muted">Referencia teórica de número y signo exactos: 1 entre 120,000 (0.000833%). El historial no garantiza que las frecuencias continúen.</p></section>';
+}
+
+function analyze(game,draw,history){
+ if(game==='tris'){const rows=validTris(history),p=profileTris(rows);return {version:VERSION,game,draw,count:rows.length,window:Math.min(60,rows.length),positions:p.map(x=>({frequency:x.count,recent:x.recent,gap:x.gap})),backtest:backtestTris(rows)};} if(game==='zodiaco'){const rows=(history||[]).map(v=>String(typeof v==='string'?v:v.value||'')).filter(v=>/^\d{4}\s*[|·-]\s*/.test(v));return {version:VERSION,game,count:rows.length,backtest:backtestZodiac(rows)};}
+ const max=game==='chispazo'?28:56,need=game==='chispazo'?5:6,rows=validNumberRows(history,max,need),freq=Array(max+1).fill(0);rows.forEach(r=>r.forEach(n=>freq[n]++));
+ return {version:VERSION,game,draw,count:rows.length,frequency:freq.slice(1),combinations:weightedNumberRows(history,max,need,10),backtest:backtestNumbers(history,max,need,game)};
+}
+window.NUMERIQ_PREDICTION_ENGINE={version:VERSION,validTris,validNumberRows,generateTris,generateNumbers:weightedNumberRows,generateZodiac,trisStrategies,backtestTris,backtestNumbers,backtestZodiac,analyze};
 })();
