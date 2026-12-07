@@ -544,57 +544,8 @@ function trisBestFromHistory(history,windowSize=30){
  return trisCandidatesFromHistory(history,1,5,windowSize)[0]||'00000';
 }
 function backtestTris(values){
- // Auditoría cronológica individual de las diez estrategias originales.
- // Cada objetivo se predice solo con los 30 resultados previos del mismo sorteo.
- const rows=values.map(v=>String(v).replace(/\D/g,'')).filter(v=>v.length===5);
- if(rows.length<61)return `<div class="position-panel"><h3>Auditoría individual de estrategias TRIS</h3><p class="muted">Se necesitan al menos 61 resultados válidos; hay ${rows.length}.</p></div>`;
- const names=['E-FALTANTE','A-ATRASADO','C-CALIENTE','F-FRÍO','M-COMÚN','H1-EAC','H2-ACP','H3-ESCALERA','SNIPER ATRASADO','SNIPER POOL'];
- const stats=names.map(name=>({name,tested:0,exact:0,positional:0,unordered:0,ge2:0,ge3:0,ge4:0}));
- const random={tested:0,exact:0,positional:0,unordered:0,ge2:0,ge3:0,ge4:0};
- const windowStats=[7,15,30,60].map(windowSize=>({name:'VENTANA '+windowSize,tested:0,exact:0,positional:0,unordered:0,ge2:0,ge3:0,ge4:0,windowSize}));
- const countUnordered=(a,b)=>{
-  const left=Array(10).fill(0);for(const d of a)left[Number(d)]++;
-  let n=0;for(const d of b){const k=Number(d);if(left[k]>0){n++;left[k]--}}
-  return n;
- };
- const compare=(stat,guess,actual)=>{
-  let pos=0;for(let p=0;p<5;p++)if(guess[p]===actual[p])pos++;
-  const un=countUnordered(guess,actual);
-  stat.tested++;if(guess===actual)stat.exact++;
-  stat.positional+=pos;stat.unordered+=un;
-  if(pos>=2)stat.ge2++;if(pos>=3)stat.ge3++;if(pos>=4)stat.ge4++;
- };
- // Se empieza en 60 para conservar el mismo punto de inicio de la prueba anterior.
- for(let i=60;i<rows.length;i++){
-  const history=rows.slice(Math.max(0,i-30),i),actual=rows[i];
-  const definitions=trisStrategyDefinitions(selectedDraw(),history);
-  definitions.forEach(([name,fn],index)=>{
-   // Se evalúa exactamente la misma regla determinista que usa el generador.
-   const guess=Array.from({length:5},(_,pos)=>{
-    let best=0,bestWeight=-Infinity;
-    for(let digit=0;digit<10;digit++){
-     const weight=fn(pos,digit);
-     if(weight>bestWeight){bestWeight=weight;best=digit}
-    }
-    return String(best);
-   }).join('');
-   compare(stats[index],guess,actual);
-  });
-  // Familia de ventanas: dos combinaciones por ventana, evaluadas en el mismo objetivo.
-  windowStats.forEach(stat=>{
-   const prior=rows.slice(Math.max(0,i-stat.windowSize),i);
-   trisCandidatesFromHistory(prior,2,5,stat.windowSize).forEach(guess=>compare(stat,guess,actual));
-  });
-  // Referencia aleatoria reproducible: un boleto aleatorio por estrategia evaluada.
-  // No se usa Math.random para que el resultado sea repetible entre cargas.
-  let seed=(i+1)*1664525+1013904223;
-  const randomGuess=Array.from({length:5},()=>{seed=(1664525*seed+1013904223)>>>0;return String(Math.floor(seed/4294967296*10))}).join('');
-  compare(random,randomGuess,actual);
- }
- const rate=s=>s.tested?(s.exact/s.tested*100).toFixed(3)+'%':'—';
- const renderRows=list=>list.map(s=>`<tr><td>${s.name}</td><td>${s.tested}</td><td>${(s.positional/s.tested).toFixed(3)} / 5</td><td>${rate(s)}</td><td>${s.ge2}</td><td>${s.ge3}</td><td>${s.ge4}</td><td>${(s.unordered/s.tested).toFixed(3)} / 5</td></tr>`).join('');
- const body=renderRows(stats),windowBody=renderRows(windowStats);
- return `<div class="position-panel"><h3>Auditoría individual · 10 estrategias TRIS</h3><p class="muted">Evaluación cronológica: cada estrategia predice cada resultado usando únicamente los 30 resultados anteriores del mismo sorteo. Para hacer la comparación reproducible, cada estrategia elige el dígito de mayor puntuación por posición; los empates favorecen al dígito menor. Esto evalúa su señal de puntuación, no la variación aleatoria de la generación actual.</p><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th>Estrategia</th><th>Pruebas</th><th>Prom. posición</th><th>Directas</th><th>≥2 pos.</th><th>≥3 pos.</th><th>≥4 pos.</th><th>Prom. sin orden</th></tr></thead><tbody>${body}<tr><td><b>Referencia aleatoria reproducible</b></td><td>${random.tested}</td><td>${(random.positional/random.tested).toFixed(3)} / 5</td><td>${rate(random)}</td><td>${random.ge2}</td><td>${random.ge3}</td><td>${random.ge4}</td><td>${(random.unordered/random.tested).toFixed(3)} / 5</td></tr></tbody></table></div><h4>Familia B · Ventanas históricas (dos combinaciones por ventana)</h4><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th>Ventana</th><th>Pruebas</th><th>Prom. posición</th><th>Directas</th><th>≥2 pos.</th><th>≥3 pos.</th><th>≥4 pos.</th><th>Prom. sin orden</th></tr></thead><tbody>${windowBody}</tbody></table></div><p class="muted">Resultados evaluados: ${random.tested}. Las coincidencias parciales son métricas informativas, no premios. Una ventaja histórica pequeña puede deberse al azar y no garantiza resultados futuros. Las diez estrategias originales y las cuatro ventanas se mantienen como familias separadas. Esta auditoría no modifica el historial.</p></div>`;
+ const engine=window.NUMERIQ_PREDICTION_ENGINE;
+ return engine?engine.backtestTris(values):'<div class="position-panel"><h3>Backtesting</h3><p class="muted">No se pudo cargar el motor 2.6.</p></div>';
 }
 
 function trisCrossBacktest(draw){
@@ -679,53 +630,34 @@ function trisPositionWeights(draw,digits){
 }
 function numberWeights(gameId,draw,max){const vals=allEntriesFor(gameId,draw).map(e=>String(e.value));const counts=Array(max).fill(1);vals.forEach(v=>v.split(/[ ·,;\s]+/).forEach(token=>{const n=Number(token);if(Number.isInteger(n)&&n>=1&&n<=max)counts[n-1]++}));return counts}
 function generateOne(){
- const mode=$('#mode').value,draw=selectedDraw();
- if(active.id==='tris'){const d=mode==='3 cifras'?3:mode==='4 cifras'?4:5;if(mode==='Pares')return String(Math.floor(Math.random()*100)).padStart(2,'0');return trisCandidatesFromHistory(trisHistoryForDraw(draw),1,d,30)[0]||'0'.repeat(d)}
- if(active.id==='zodiaco'){const digits=zodiacDigitWeights().map(weights=>String(weightedPick(weights))).join('');const sign=zodiac[weightedPick(zodiacSignWeights())];return `${digits} | ${sign}`;}
- if(active.id==='chispazo'){const weights=numberWeights('chispazo',draw,28),chosen=new Set();while(chosen.size<5){const idx=weightedPick(weights);chosen.add(idx+1)}return [...chosen].sort((a,b)=>a-b).map(n=>String(n).padStart(2,'0')).join(' · ');
+ const mode=$('#mode').value,draw=selectedDraw(),engine=window.NUMERIQ_PREDICTION_ENGINE;
+ if(!engine)throw new Error('No se pudo cargar el motor estadístico 2.6. Actualiza la página.');
+ if(active.id==='tris'){
+  const digits=mode==='3 cifras'?3:mode==='4 cifras'?4:mode==='Pares'?2:5;
+  const history=allEntriesFor('tris',draw).map(e=>String(e.value));
+  return engine.generateTris(history,1,digits,60)[0]||'0'.repeat(digits);
+ }
+ if(active.id==='zodiaco'){
+  const history=allEntriesFor('zodiaco').map(e=>String(e.value));
+  return engine.generateZodiac(history,1)[0]||'0000 | Aries';
+ }
+ if(active.id==='chispazo'){
+  const history=allEntriesFor('chispazo',draw).map(e=>String(e.value));
+  const row=engine.generateNumbers(history,28,5,1)[0]||[1,2,3,4,5];
+  return row.map(n=>String(n).padStart(2,'0')).join(' · ');
  }
  return '';
 }
 // Motor experimental de diez estrategias para TRIS: pondera frecuencia, recencia y ausencia por posición.
 function trisStrategyRows(draw){
-  // La generación y el backtesting comparten exactamente las mismas reglas.
-  // Se usa el historial de los últimos 30 resultados del sorteo seleccionado.
-  const history=trisHistoryForDraw(draw).slice(-30);
-  const strategies=trisStrategyDefinitions(draw,history);
-  return strategies.map(([name,weightFn])=>{
-   let value='';
-   for(let pos=0;pos<5;pos++){
-    let best=0,bestWeight=-Infinity;
-    for(let digit=0;digit<10;digit++){
-     const weight=weightFn(pos,digit);
-     if(weight>bestWeight){bestWeight=weight;best=digit}
-    }
-    value+=String(best);
-   }
-   return {name,value};
-  });
+ const history=allEntriesFor('tris',draw).map(e=>String(e.value));
+ return window.NUMERIQ_PREDICTION_ENGINE.trisStrategies(history,60);
 }
 
 // Genera combinaciones de 6 números con cobertura y diversidad entre jugadas.
 function generateMelateCoverage(gameId,count){
- const weights=numberWeights(gameId,'',56),chosenRows=[],used=new Set();
- const target=Math.max(1,Math.min(30,count));
- for(let k=0;k<target;k++){
-  let best=null,bestScore=-Infinity;
-  for(let attempt=0;attempt<80;attempt++){
-   const set=new Set();
-   while(set.size<6){const adjusted=weights.map((w,i)=>w*(used.has(i+1)?0.62:1));set.add(weightedPick(adjusted)+1)}
-   const nums=[...set].sort((a,b)=>a-b);
-   const overlap=chosenRows.length?Math.max(...chosenRows.map(row=>row.filter(n=>set.has(n)).length)):0;
-   const sum=nums.reduce((a,b)=>a+b,0),odd=nums.filter(n=>n%2).length;
-   const balancePenalty=Math.abs(odd-3)*1.8+Math.abs(sum-171)/55;
-   const score=nums.reduce((a,n)=>a+Math.log(weights[n-1]),0)-overlap*2.4-balancePenalty;
-   if(score>bestScore&&!chosenRows.some(row=>row.every((n,i)=>n===nums[i]))){best=nums;bestScore=score}
-  }
-  if(!best)break;
-  chosenRows.push(best);best.forEach(n=>used.add(n));
- }
- return chosenRows;
+ const history=allEntriesFor(gameId,'').map(e=>String(e.value));
+ return window.NUMERIQ_PREDICTION_ENGINE.generateNumbers(history,56,6,Math.min(30,count));
 }
 $('#generateBtn').onclick=()=>{
  const n=Math.max(1,Math.min(100,Number($('#amount').value)||10)),draw=selectedDraw(),mode=$('#mode').value,gameLabel=active.name;
