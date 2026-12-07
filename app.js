@@ -417,7 +417,7 @@ function renderLatestResults(){
   return `<article class="latest-card"><h3>${escapeHtml(t.label)}</h3><div class="latest-value">${last?escapeHtml(last.value):'—'}</div><div class="latest-meta">${last?`${entries.length} resultados · Último: ${escapeHtml(last.date||'fecha no disponible')}`:'Sin resultados guardados'}</div></article>`;
  }).join('');
 }
-function renderHistory(){const total=records.reduce((a,r)=>a+(r.values?.length||Number(r.count)||0),0);$('#drawCount').textContent=total;$('#history').innerHTML=records.length?records.slice(-12).reverse().map(r=>`<div class="history-row"><b>${escapeHtml(r.gameLabel||r.name||'Sorteo')}</b> · ${r.values?.length||r.count||0} resultados <small>${escapeHtml(r.date||'')} · ${escapeHtml(r.file||'CSV')}</small></div>`).join(''):'Tus resultados importados aparecerán aquí.'}
+function renderHistory(){const total=records.reduce((a,r)=>a+(Array.isArray(r.entries)&&r.entries.length?r.entries.length:Array.isArray(r.values)?r.values.length:Number(r.count)||0),0);$('#drawCount').textContent=total;const savedCount=$('#savedCount');if(savedCount)savedCount.textContent=total.toLocaleString('es-MX');$('#history').innerHTML=records.length?records.slice(-12).reverse().map(r=>`<div class="history-row"><b>${escapeHtml(r.gameLabel||r.name||'Sorteo')}</b> · ${r.values?.length||r.count||0} resultados <small>${escapeHtml(r.date||'')} · ${escapeHtml(r.file||'CSV')}</small></div>`).join(''):'Tus resultados importados aparecerán aquí.'}
 function renderCombos(){
  const box=$('#trackedCombos');if(!box)return;
  if(!tracked.length){box.innerHTML='<p class="muted">Las combinaciones que generes aparecerán aquí para darles seguimiento.</p>';return}
