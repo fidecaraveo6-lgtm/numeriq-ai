@@ -3,7 +3,7 @@
  * Los índices son descriptivos; no convierten sorteos aleatorios en predicciones.
  */
 (()=>{'use strict';
-const VERSION='2.6.0';
+const VERSION='2.6.1';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const digitsOnly=v=>String(v??'').replace(/\D/g,'');
 const validTris=rows=>(rows||[]).map(x=>typeof x==='string'?x: x.value).map(digitsOnly).filter(x=>/^\d{5}$/.test(x));
