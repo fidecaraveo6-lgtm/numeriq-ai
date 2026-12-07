@@ -55,7 +55,7 @@ function exportBackup(){
  const url=URL.createObjectURL(blob),a=document.createElement('a');
  a.href=url;a.download=`NUMERIQ_AI_respaldo_${new Date().toISOString().slice(0,10)}.json`;
 document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
- const status=$('#importStatus');if(status)status.textContent='Copia de seguridad descargada. Guárdala fuera del teléfono para proteger tus datos.';
+ const status=$('#backupStatus');if(status)status.textContent='Copia de seguridad descargada. Guárdala fuera del teléfono para proteger tus datos.';
 }
 async function restoreBackup(file){
  const status=$('#importStatus');
@@ -811,7 +811,7 @@ $('#storageProtectBtn').addEventListener('click',requestPersistentStorage);
 $('#storageCheckBtn').addEventListener('click',checkStorageHealth);
 checkStorageHealth();
 $('#backupFile').addEventListener('change',async e=>{
- const file=e.target.files&&e.target.files[0],status=$('#importStatus');
+ const file=e.target.files&&e.target.files[0],status=$('#backupStatus');
  if(!file){if(status)status.textContent='No se seleccionó ningún archivo.';return}
  if(status)status.textContent=`Archivo seleccionado: ${file.name} (${(file.size/1024).toFixed(1)} KB). Validando respaldo…`;
  try{
