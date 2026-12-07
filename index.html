@@ -9,7 +9,7 @@
 <body>
 <div class="app-shell">
 <header class="topbar">
-  <div class="brand"><div class="brand-mark">N<span>✦</span></div><div class="brand-copy"><strong>NUMERIQ <em>AI</em></strong><small class="brand-status"><span>V2.6.2</span><i>·</i><b id="savedCount">0</b> DATOS GUARDADOS</small></div></div>
+  <div class="brand"><div class="brand-mark">N<span>✦</span></div><div class="brand-copy"><strong>NUMERIQ <em>AI</em></strong><small class="brand-status"><span>V2.6.3</span><i>·</i><b id="savedCount">0</b> DATOS GUARDADOS</small></div></div>
   <div class="top-actions"><details class="main-menu" id="mainMenu"><summary aria-label="Abrir menú principal">☰ <span>MENÚ</span></summary><nav class="menu-list" aria-label="Navegación principal"><button data-target="games">Pronóstico y sorteos</button><button data-target="resultsPanel">Resultados anteriores</button><button data-target="radar5xPanel">Radar Predictivo 5X</button><button data-target="manualResultsPanel">Captura manual de resultados</button><button data-target="dataPanel">Importar y respaldar datos</button><button data-target="numeriqLab">Laboratorio de análisis</button><button data-lab-target="engines">Motores estadísticos</button><button data-lab-target="radar">Radar posicional</button><button data-lab-target="pairs">Pares y secuencias</button><button data-lab-target="filters">Generador con filtros</button><button data-lab-target="shapes">Pirámide, estrella y cruz</button><button data-lab-target="permutations">Permutaciones</button><button data-lab-target="backtest">Backtesting</button><button data-lab-target="sequences">Buscador de secuencias</button><button data-target="historyPanel">Historial</button><button data-target="hitsPanel">Centro de Aciertos</button></nav></details><button class="icon-btn" id="installBtn" title="Instalar aplicación" hidden>↓</button></div>
 </header>
 <main>
@@ -19,7 +19,7 @@
   <p>Explora historiales, analiza frecuencias y crea combinaciones para tus sorteos favoritos.</p>
   <div class="hero-stats"><div><b id="drawCount">0</b><small>REGISTROS IMPORTADOS</small></div><div><b>6</b><small>MÓDULOS DE SORTEO</small></div><div><b>24/7</b><small>ANÁLISIS LOCAL</small></div></div>
 </section>
-<section class="section-head"><div><div class="eyebrow">PLATAFORMA</div><h2>Tus sorteos</h2></div><span class="tag">VERSIÓN 2.6.2 · RADAR 1825 MULTIESTRATEGIA</span></section>
+<section class="section-head"><div><div class="eyebrow">PLATAFORMA</div><h2>Tus sorteos</h2></div><span class="tag">VERSIÓN 2.6.3 · RADAR 1825 MULTIESTRATEGIA</span></section>
 <section class="games-grid" id="games"></section>
 <section class="panel" id="dataPanel">
  <div class="panel-head"><div><div class="eyebrow">HERRAMIENTAS</div><h2>Centro de datos</h2></div><span class="panel-icon">⌁</span></div>
@@ -66,7 +66,7 @@
  </section>
 </div>
 <script src="prediction-core.js?v=2.6.1"></script>
-<script src="app.js?v=2.6.2"></script>
+<script src="app.js?v=2.6.3"></script>
 <script>
 (()=>{const clean=()=>{const root=document.getElementById('latestResults');if(!root)return;root.querySelectorAll('.latest-card').forEach(card=>{const heading=card.querySelector('h3')?.textContent||'';if(/CHISPAZO\s*[·-]\s*Historial anterior/i.test(heading))card.remove();});};const start=()=>{const root=document.getElementById('latestResults');if(!root)return;clean();new MutationObserver(clean).observe(root,{childList:true,subtree:true});};if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();})();
 </script>
