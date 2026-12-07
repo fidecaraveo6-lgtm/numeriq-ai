@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#101a2b"><meta name="description" content="NUMERIQ AI - análisis estadístico de sorteos">
 <link rel="manifest" href="manifest.json"><link rel="icon" href="icon.svg">
-<title>NUMERIQ AI</title><link rel="stylesheet" href="styles.css?v=2.6.1">
+<title>NUMERIQ AI</title><link rel="stylesheet" href="styles.css?v=2.6.4">
 </head>
 <body>
 <div class="app-shell">
@@ -27,6 +27,7 @@
  <div class="import-options"><label class="field-label" for="importGame">Tipo de archivo</label><select id="importGame"><option value="auto">Detectar automáticamente (CSV combinado)</option><option value="tris">TRIS</option><option value="melate">Melate</option><option value="revancha">Revancha</option><option value="revanchita">Revanchita</option><option value="chispazo">Chispazo</option><option value="zodiaco">Zodiaco</option></select><div id="importDrawWrap" hidden><label class="field-label" id="importDrawLabel" for="importDraw">Sorteo TRIS del archivo</label><select id="importDraw"><option>Mediodía</option><option>De las 3</option><option>De las 7</option><option>Clásico</option><option>Extra</option></select></div></div>
  <label class="upload-zone" for="csvFile"><span class="upload-icon">↑</span><b>Importar resultados CSV</b><small>Selecciona un archivo .csv de tu dispositivo</small><input id="csvFile" type="file" accept=".csv,text/csv"></label>
  <div id="importStatus" class="status" aria-live="polite">Todavía no has importado archivos.</div>
+  <section class="position-panel" id="backupPanel" style="margin:18px auto;max-width:1100px"><h3>Respaldo y protección de datos</h3><p class="muted">Descarga una copia de tus historiales y combinaciones antes de actualizar NUMERIQ AI. Restaurar combina los datos del respaldo con los actuales; no borra lo que ya tienes.</p><div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><button type="button" id="backupExportBtn">Descargar respaldo</button><button type="button" id="backupImportBtn">Elegir respaldo JSON</button><button type="button" id="storageProtectBtn">Proteger almacenamiento</button><button type="button" id="storageCheckBtn">Revisar espacio</button><label for="backupFile" style="display:block;width:100%;font-weight:600;margin-top:8px">O selecciona aquí tu archivo JSON:</label><input type="file" id="backupFile" accept=".json,application/json" style="display:block;max-width:100%;padding:8px;border:1px solid var(--border,#888);border-radius:8px"></div><p id="importStatus" class="muted" aria-live="polite">Aún no se ha seleccionado ningún respaldo.</p><p id="storageHealthStatus" class="muted" aria-live="polite">El almacenamiento del navegador puede tener límites; conserva una copia externa.</p></section>
 </section>
 <section class="panel" id="resultsPanel">
  <div class="panel-head"><div><div class="eyebrow">RESULTADOS</div><h2>Resultados anteriores</h2></div><span class="panel-icon">◷</span></div>
@@ -65,8 +66,8 @@
   <div id="statsPane" hidden><div id="statsContent" class="stats-content"></div></div>
  </section>
 </div>
-<script src="prediction-core.js?v=2.6.1"></script>
-<script src="app.js?v=2.6.3"></script>
+<script src="prediction-core.js?v=2.6.4"></script>
+<script src="app.js?v=2.6.4"></script>
 <script>
 (()=>{const clean=()=>{const root=document.getElementById('latestResults');if(!root)return;root.querySelectorAll('.latest-card').forEach(card=>{const heading=card.querySelector('h3')?.textContent||'';if(/CHISPAZO\s*[·-]\s*Historial anterior/i.test(heading))card.remove();});};const start=()=>{const root=document.getElementById('latestResults');if(!root)return;clean();new MutationObserver(clean).observe(root,{childList:true,subtree:true});};if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();})();
 </script>
@@ -74,6 +75,6 @@
 <script src="radar.js?v=1.0.0"></script>
 <script src="radar-melate.js?v=1.0.0"></script>
 <script src="lab.js?v=2.4.9"></script>
-<script src="motor-inteligente.js?v=2.6.1"></script>
+<script src="motor-inteligente.js?v=2.6.4"></script>
 <script src="nav.js?v=2.4.9"></script>
 </body></html>
