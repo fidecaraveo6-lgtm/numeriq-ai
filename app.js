@@ -15,6 +15,11 @@ const key='numeriq_ai_data_v1', comboKey='numeriq_ai_combos_v1';
 let records=[];try{records=JSON.parse(localStorage.getItem(key)||'[]');if(!Array.isArray(records))records=[]}catch{}
 let tracked=[];try{tracked=JSON.parse(localStorage.getItem(comboKey)||'[]');if(!Array.isArray(tracked))tracked=[]}catch{}
 let active=null,deferredPrompt=null;const $=s=>document.querySelector(s);
+// Exponer helpers antes de inicializar la interfaz: evita que un error posterior impida importar archivos.
+window.readFileText=readFileText;
+window.parseCSV=parseCSV;
+window.importRows=importRows;
+window.restoreBackup=restoreBackup;
 function persist(){
  const previousRecords=localStorage.getItem(key),previousCombos=localStorage.getItem(comboKey);
  try{
