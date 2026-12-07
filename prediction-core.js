@@ -256,10 +256,43 @@ function strategyLab(game,draw,history,count=1){
  });
 }
 
+
+function backtestRadar(game,draw,history){
+ const isTris=game==='tris',isChispazo=game==='chispazo';
+ const source=isTris?validTris(history):validNumberRows(history,isChispazo?28:56,isChispazo?5:6);
+ const labels=['FRECUENCIA HISTÓRICA','IMPULSO RECIENTE','MATRIZ FIBONACCI','ZONA GAUSSIANA','POSICIONAL ATRASADO','ESPEJO + REVERSO'];
+ const stats=labels.map(name=>({name,tests:0,hits:0,exact:0,positions:0}));
+ const random={tests:0,hits:0,exact:0,positions:0};
+ const start=Math.max(20,source.length-80);
+ if(source.length-start<1)return '<section class="position-panel"><h3>Auditoría RADAR 1825 · '+game.toUpperCase()+'</h3><p class="muted">Se necesitan al menos 21 resultados válidos; hay '+source.length+'.</p></section>';
+ for(let i=start;i<source.length;i++){
+  const prior=source.slice(Math.max(0,i-60),i),actual=source[i];
+  const priorValues=isTris?prior:prior.map(row=>row.join(' · '));
+  const cards=strategyLab(game,draw,priorValues,1);
+  cards.forEach((card,j)=>{
+   const value=card.combinations[0];if(value===undefined)return;
+   const candidate=isTris?String(value).split('').map(Number):value;
+   const actualValues=isTris?String(actual).split('').map(Number):actual;
+   const hits=isTris?candidate.filter((v,p)=>v===actualValues[p]).length:candidate.filter(v=>actualValues.includes(v)).length;
+   stats[j].tests++;stats[j].hits+=hits;if(hits===(isTris?5:actual.length))stats[j].exact++;
+   if(isTris)stats[j].positions+=hits;
+  });
+  const rng=seeded(historySeed(priorValues.map(v=>Array.isArray(v)?v.join(','):v))+i*7717+draw.length);
+  let baseline;
+  if(isTris)baseline=Array.from({length:5},()=>Math.floor(rng()*10));
+  else{const pool=Array.from({length:isChispazo?28:56},(_,j)=>j+1);baseline=[];while(baseline.length<actual.length)baseline.push(pool.splice(Math.floor(rng()*pool.length),1)[0]);}
+  const actualValues=isTris?String(actual).split('').map(Number):actual;
+  const hits=isTris?baseline.filter((v,p)=>v===actualValues[p]).length:baseline.filter(v=>actualValues.includes(v)).length;
+  random.tests++;random.hits+=hits;if(hits===actualValues.length)random.exact++;if(isTris)random.positions+=hits;
+ }
+ const avg=x=>x.tests?(x.hits/x.tests).toFixed(3):'—',pct=x=>x.tests?(100*x.exact/x.tests).toFixed(3)+'%':'—';
+ return '<section class="position-panel"><h3>Auditoría de estrategias · '+game.toUpperCase()+' '+(draw?'· '+String(draw):'')+'</h3><p class="muted">Prueba cronológica de hasta 80 sorteos recientes. En cada fecha se usó únicamente el historial anterior (máximo 60 resultados). La referencia aleatoria se calcula en paralelo.</p><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th>Estrategia</th><th>Pruebas</th><th>'+(isTris?'Posiciones correctas / 5':'Aciertos promedio')+'</th><th>Combinación exacta</th></tr></thead><tbody>'+stats.map(x=>'<tr><td>'+x.name+'</td><td>'+x.tests+'</td><td>'+avg(x)+'</td><td>'+x.exact+' · '+pct(x)+'</td></tr>').join('')+'<tr><td><b>Referencia aleatoria</b></td><td>'+random.tests+'</td><td>'+avg(random)+'</td><td>'+random.exact+' · '+pct(random)+'</td></tr></tbody></table></div><p class="muted">Resultados históricos fuera de muestra; no son una garantía ni demuestran que una estrategia tenga ventaja futura. El índice del radar no es una probabilidad.</p></section>';
+}
+
 function analyze(game,draw,history){
  if(game==='tris'){const rows=validTris(history),p=profileTris(rows);return {version:VERSION,game,draw,count:rows.length,window:Math.min(60,rows.length),positions:p.map(x=>({frequency:x.count,recent:x.recent,gap:x.gap})),backtest:backtestTris(rows)};} if(game==='zodiaco'){const rows=(history||[]).map(v=>String(typeof v==='string'?v:v.value||'')).filter(v=>/^\d{4}\s*[|·-]\s*/.test(v));return {version:VERSION,game,count:rows.length,backtest:backtestZodiac(rows)};}
  const max=game==='chispazo'?28:56,need=game==='chispazo'?5:6,rows=validNumberRows(history,max,need),freq=Array(max+1).fill(0);rows.forEach(r=>r.forEach(n=>freq[n]++));
  return {version:VERSION,game,draw,count:rows.length,frequency:freq.slice(1),combinations:weightedNumberRows(history,max,need,10),backtest:backtestNumbers(history,max,need,game)};
 }
-window.NUMERIQ_PREDICTION_ENGINE={version:VERSION,validTris,validNumberRows,generateTris,generateNumbers:weightedNumberRows,generateZodiac,trisStrategies,strategyLab,backtestTris,backtestNumbers,backtestZodiac,analyze};
+window.NUMERIQ_PREDICTION_ENGINE={version:VERSION,validTris,validNumberRows,generateTris,generateNumbers:weightedNumberRows,generateZodiac,trisStrategies,strategyLab,backtestRadar,backtestTris,backtestNumbers,backtestZodiac,analyze};
 })();
