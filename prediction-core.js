@@ -263,7 +263,7 @@ function backtestRadar(game,draw,history){
  const labels=['FRECUENCIA HISTÓRICA','IMPULSO RECIENTE','MATRIZ FIBONACCI','ZONA GAUSSIANA','POSICIONAL ATRASADO','ESPEJO + REVERSO'];
  const stats=labels.map(name=>({name,tests:0,hits:0,exact:0,positions:0}));
  const random={tests:0,hits:0,exact:0,positions:0};
- const start=Math.max(20,source.length-80);
+ const start=Math.max(20,source.length-30);
  if(source.length-start<1)return '<section class="position-panel"><h3>Auditoría RADAR 1825 · '+game.toUpperCase()+'</h3><p class="muted">Se necesitan al menos 21 resultados válidos; hay '+source.length+'.</p></section>';
  for(let i=start;i<source.length;i++){
   const prior=source.slice(Math.max(0,i-60),i),actual=source[i];
@@ -277,7 +277,7 @@ function backtestRadar(game,draw,history){
    stats[j].tests++;stats[j].hits+=hits;if(hits===(isTris?5:actual.length))stats[j].exact++;
    if(isTris)stats[j].positions+=hits;
   });
-  const rng=seeded(historySeed(priorValues.map(v=>Array.isArray(v)?v.join(','):v))+i*7717+draw.length);
+  const rng=seeded(historySeed(priorValues.map(v=>Array.isArray(v)?v.join(','):v))+i*7717+String(draw||'').length);
   let baseline;
   if(isTris)baseline=Array.from({length:5},()=>Math.floor(rng()*10));
   else{const pool=Array.from({length:isChispazo?28:56},(_,j)=>j+1);baseline=[];while(baseline.length<actual.length)baseline.push(pool.splice(Math.floor(rng()*pool.length),1)[0]);}
@@ -286,7 +286,7 @@ function backtestRadar(game,draw,history){
   random.tests++;random.hits+=hits;if(hits===actualValues.length)random.exact++;if(isTris)random.positions+=hits;
  }
  const avg=x=>x.tests?(x.hits/x.tests).toFixed(3):'—',pct=x=>x.tests?(100*x.exact/x.tests).toFixed(3)+'%':'—';
- return '<section class="position-panel"><h3>Auditoría de estrategias · '+game.toUpperCase()+' '+(draw?'· '+String(draw):'')+'</h3><p class="muted">Prueba cronológica de hasta 80 sorteos recientes. En cada fecha se usó únicamente el historial anterior (máximo 60 resultados). La referencia aleatoria se calcula en paralelo.</p><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th>Estrategia</th><th>Pruebas</th><th>'+(isTris?'Posiciones correctas / 5':'Aciertos promedio')+'</th><th>Combinación exacta</th></tr></thead><tbody>'+stats.map(x=>'<tr><td>'+x.name+'</td><td>'+x.tests+'</td><td>'+avg(x)+'</td><td>'+x.exact+' · '+pct(x)+'</td></tr>').join('')+'<tr><td><b>Referencia aleatoria</b></td><td>'+random.tests+'</td><td>'+avg(random)+'</td><td>'+random.exact+' · '+pct(random)+'</td></tr></tbody></table></div><p class="muted">Resultados históricos fuera de muestra; no son una garantía ni demuestran que una estrategia tenga ventaja futura. El índice del radar no es una probabilidad.</p></section>';
+ return '<section class="position-panel"><h3>Auditoría de estrategias · '+game.toUpperCase()+' '+(draw?'· '+String(draw):'')+'</h3><p class="muted">Prueba cronológica de hasta 30 sorteos recientes. En cada fecha se usó únicamente el historial anterior (máximo 60 resultados). La referencia aleatoria se calcula en paralelo.</p><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th>Estrategia</th><th>Pruebas</th><th>'+(isTris?'Posiciones correctas / 5':'Aciertos promedio')+'</th><th>Combinación exacta</th></tr></thead><tbody>'+stats.map(x=>'<tr><td>'+x.name+'</td><td>'+x.tests+'</td><td>'+avg(x)+'</td><td>'+x.exact+' · '+pct(x)+'</td></tr>').join('')+'<tr><td><b>Referencia aleatoria</b></td><td>'+random.tests+'</td><td>'+avg(random)+'</td><td>'+random.exact+' · '+pct(random)+'</td></tr></tbody></table></div><p class="muted">Resultados históricos fuera de muestra; no son una garantía ni demuestran que una estrategia tenga ventaja futura. El índice del radar no es una probabilidad.</p></section>';
 }
 
 function analyze(game,draw,history){
