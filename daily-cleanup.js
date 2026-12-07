@@ -1,4 +1,4 @@
-// Limpieza diaria del Centro de Aciertos: conserva únicamente jugadas del día y aciertos históricos.
+// Limpieza diaria del Centro de Aciertos: conserva solo aciertos exactos y jugadas del día.
 (()=>{
  'use strict';
  const STORAGE_KEY='numeriq_ai_combos_v1';
@@ -20,7 +20,7 @@
    if(!Array.isArray(list))return raw;
    const today=dayKey();
    const kept=list.filter(item=>item&&(
-    item.hit&&typeof item.hit==='object' ||
+    item.hit?.exact===true ||
     createdDay(item.createdAt)===today
    ));
    return JSON.stringify(kept);
@@ -36,8 +36,6 @@
   return cleaned;
  };
  let lastDay=dayKey();
- // Si la app permanece abierta, recarga al cambiar el día local; al iniciar, el filtro
- // anterior ya habrá retirado las jugadas pendientes del día que terminó.
  window.setInterval(()=>{
   const current=dayKey();
   if(current!==lastDay){lastDay=current;window.location.reload()}
