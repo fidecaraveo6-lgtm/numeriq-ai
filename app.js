@@ -500,25 +500,8 @@ function trisWeightsFromHistory(history,windowSize=30){
  });
 }
 function trisCandidatesFromHistory(history,count=1,digits=5,windowSize=30){
- const limit=Math.max(1,Math.min(100,Number(count)||1));
- const positions=trisWeightsFromHistory(history,windowSize).slice(5-digits);
- const ranked=positions.map(row=>row.map((weight,digit)=>({digit,weight}))
-  .sort((a,b)=>b.weight-a.weight||a.digit-b.digit));
- const score=indices=>indices.reduce((total,index,pos)=>total+Math.log(Math.max(1e-9,ranked[pos][index].weight)),0);
- const start=Array(digits).fill(0),frontier=[{indices:start,score:score(start)}],seen=new Set([start.join(',')]),out=[];
- while(out.length<limit&&frontier.length){
-  frontier.sort((a,b)=>b.score-a.score||a.indices.join(',').localeCompare(b.indices.join(',')));
-  const current=frontier.shift();
-  out.push(current.indices.map((rank,pos)=>String(ranked[pos][rank].digit)).join(''));
-  for(let pos=0;pos<digits;pos++){
-   if(current.indices[pos]>=9)continue;
-   const next=current.indices.slice();next[pos]++;
-   const key=next.join(',');
-   if(seen.has(key))continue;
-   seen.add(key);frontier.push({indices:next,score:score(next)});
-  }
- }
- return [...new Set(out)];
+ const engine=window.NUMERIQ_PREDICTION_ENGINE;
+ return engine?engine.generateTris(history,count,digits,windowSize,Date.now()+Math.random()*100000):[];
 }
 function trisStrategyDefinitions(draw,history){
  const matrix=Array.from({length:5},()=>Array(10).fill(0));
@@ -672,8 +655,7 @@ $('#generateBtn').onclick=()=>{
   coveragePanel=`<section class="position-panel" style="grid-column:1/-1"><h3>Cobertura inteligente · ${escapeHtml(active.name)}</h3><p class="muted">${rows.length} jugadas · ${unique.size} números distintos cubiertos de 56. El algoritmo favorece diversidad entre jugadas y equilibrio descriptivo.</p><p class="muted">La cobertura no aumenta la probabilidad matemática de una combinación individual ni garantiza premios.</p></section>`;
  }else if(active.id==='tris'){
   if(mode==='Pares'){
-   const unique=new Set();while(unique.size<n)unique.add(String(Math.floor(Math.random()*100)).padStart(2,'0'));
-   out=[...unique];
+   out=window.NUMERIQ_PREDICTION_ENGINE.generateTris(trisHistoryForDraw(draw),n,2,60,Date.now()+Math.random()*100000);
   }else{
    const digits=mode==='3 cifras'?3:mode==='4 cifras'?4:5;
    out=trisCandidatesFromHistory(trisHistoryForDraw(draw),n,digits,30);
