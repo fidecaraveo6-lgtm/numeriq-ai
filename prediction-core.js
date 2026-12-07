@@ -57,8 +57,8 @@ function seeded(seed){
  return ()=>{x^=x<<13;x^=x>>>17;x^=x<<5;return (x>>>0)/4294967296;};
 }
 function historySeed(rows){let h=2166136261;for(const c of rows.join('|')){h^=c.charCodeAt(0);h=Math.imul(h,16777619);}return h>>>0;}
-function generateTris(history,count=1,digits=5,windowSize=60){
- const rows=validTris(history),profile=profileTris(rows,windowSize),rng=seeded(historySeed(rows)+digits*7919+count*104729);
+function generateTris(history,count=1,digits=5,windowSize=60,salt){
+ const rows=validTris(history),profile=profileTris(rows,windowSize),rng=seeded(historySeed(rows)+digits*7919+count*104729+(salt===undefined?Math.floor(Math.random()*4294967296):Number(salt)));
  const out=[],seen=new Set(),limit=clamp(Number(count)||1,1,100);
  const weights=profile.slice(5-digits).map(p=>Array.from({length:10},(_,d)=>{
   const model=.50*strategyScore(p,d,'frecuencia')+.25*strategyScore(p,d,'reciente')+.15*strategyScore(p,d,'ema')+.10*.1;
@@ -103,7 +103,7 @@ function trisStrategies(history,windowSize=60){
  });
  return out;
 }
-function weightedNumberRows(history,max,need,count){
+function weightedNumberRows(history,max,need,count,salt){
  const rows=validNumberRows(history,max,need),n=rows.length,frequency=Array(max+1).fill(0),recent=Array(max+1).fill(0);
  rows.forEach((row,i)=>row.forEach(v=>{frequency[v]++;if(i>=Math.max(0,n-20))recent[v]++;}));
  const freqDen=Math.max(1,n*need),recentDen=Math.max(1,Math.min(20,n)*need);
@@ -113,7 +113,7 @@ function weightedNumberRows(history,max,need,count){
   // Fuerte contracción hacia uniforme para no sobreajustar fluctuaciones aleatorias.
   return Math.max(.75,1+1.8*(f-uniform)+1.2*(r-uniform));
  });
- const rng=seeded(historySeed(rows.map(r=>r.join(',')))+max*97+need*193+count*389);
+ const rng=seeded(historySeed(rows.map(r=>r.join(',')))+max*97+need*193+count*389+(salt===undefined?Math.floor(Math.random()*4294967296):Number(salt)));
  const out=[],seen=new Set(),limit=clamp(Number(count)||1,1,30);
  let attempts=0;
  while(out.length<limit&&attempts<limit*300){
@@ -129,10 +129,10 @@ function weightedNumberRows(history,max,need,count){
  }
  return out;
 }
-function generateZodiac(history,count=1){
+function generateZodiac(history,count=1,salt){
  const entries=(history||[]).map(v=>{const m=String(typeof v==='string'?v:v.value||'').match(/^(\d{4})\s*[|·-]\s*(Aries|Tauro|Géminis|Cáncer|Leo|Virgo|Libra|Escorpio|Sagitario|Capricornio|Acuario|Piscis)$/i);return m?{number:m[1],sign:m[2]}:null}).filter(Boolean);
  const signs=['Aries','Tauro','Géminis','Cáncer','Leo','Virgo','Libra','Escorpio','Sagitario','Capricornio','Acuario','Piscis'];
- const rng=seeded(historySeed(entries.map(e=>e.number+e.sign))+count*313);
+ const rng=seeded(historySeed(entries.map(e=>e.number+e.sign))+count*313+(salt===undefined?Math.floor(Math.random()*4294967296):Number(salt)));
  const pos=Array.from({length:4},(_,p)=>{const c=Array(10).fill(1);entries.forEach(e=>c[Number(e.number[p])]++);return c;});
  const sc=Array(12).fill(1);entries.forEach(e=>{const i=signs.findIndex(s=>s.toLowerCase()===e.sign.toLowerCase());if(i>=0)sc[i]++;});
  return Array.from({length:clamp(Number(count)||1,1,100)},()=>pos.map(c=>String(pick(c,rng))).join('')+' | '+signs[pick(sc,rng)]);
@@ -149,7 +149,7 @@ function backtestTris(history){
    const guess=Array.from({length:5},(_,p)=>{let best=0,score=-Infinity;for(let d=0;d<10;d++){const v=strategyScore(prof[p],d,strategy);if(v>score){score=v;best=d;}}return String(best);}).join('');
    compare(stats[j],guess,actual);
   });
-  windows.forEach(w=>{const sample=prior.slice(-w.window),guess=generateTris(sample,1,5,w.window)[0]||'00000';compare(w,guess,actual);});
+  windows.forEach(w=>{const sample=prior.slice(-w.window),guess=generateTris(sample,1,5,w.window,i*100+w.window)[0]||'00000';compare(w,guess,actual);});
   const rng=seeded(i*7919+0x9e3779b9),guess=Array.from({length:5},()=>String(Math.floor(rng()*10))).join('');
   compare(random,guess,actual);
  }
