@@ -203,7 +203,7 @@ function fibSet(max){
 function strategyLab(game,draw,history,count=1){
  const isTris=game==='tris',isZodiac=game==='zodiaco',isChispazo=game==='chispazo';
  const isDigits=isTris||isZodiac;
- if(isDigits){
+ if(isTris){
   const rows=isTris?validTris(history): (history||[]).map(v=>String(typeof v==='string'?v:v.value||'').match(/^(\d{4})\s*[|·-]/)?.[1]).filter(v=>v&&/^\d{4}$/.test(v));
   const width=isTris?5:4,clean=rows.map(v=>v.slice(-width)),n=clean.length;
   const freq=Array.from({length:width},()=>Array(10).fill(0)),recent=Array.from({length:width},()=>Array(10).fill(0)),gap=Array.from({length:width},()=>Array(10).fill(n+1));
