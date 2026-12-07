@@ -715,6 +715,11 @@ function updateTrackedHits(){
   }else delete c.hit;
  }
 }
+// Publicar utilidades de archivos para que la interfaz móvil pueda invocarlas explícitamente.
+window.readFileText=readFileText;
+window.parseCSV=parseCSV;
+window.importRows=importRows;
+window.restoreBackup=restoreBackup;
 $('#syncTrisBtn')?.addEventListener('click',syncOfficialTris);
 $('#importGame').addEventListener('change',()=>{$('#importDrawWrap').hidden=!['tris','chispazo'].includes($('#importGame').value);$('#importDrawLabel').textContent=$('#importGame').value==='chispazo'?'Sorteo Chispazo del archivo':'Sorteo TRIS del archivo';$('#importDraw').innerHTML=($('#importGame').value==='chispazo'?chispazoDraws:trisDraws).map(m=>`<option>${m}</option>`).join('')});
 $('#csvFile').dataset.numeriqBound='1';$('#csvFile').addEventListener('change',async e=>{const f=e.target.files&&e.target.files[0],status=$('#importStatus');if(!f)return;if(status)status.textContent='Archivo seleccionado: '+f.name+'. Leyendo…';try{const raw=await readFileText(f);if(status)status.textContent='Archivo leído. Analizando…';importRows(parseCSV(raw),f.name,$('#importGame').value,$('#importDraw').value)}catch(err){if(status)status.textContent='Error CSV: '+(err.message||String(err));console.error(err)}finally{e.target.value=''}});
