@@ -16,13 +16,13 @@ function top(a,n){return a.map((v,i)=>({v,i})).sort((x,y)=>y.v-x.v||x.i-y.i).sli
 function trisAnalyze(h){
  const engine=window.NUMERIQ_PREDICTION_ENGINE,values=h.map(e=>e.value);
  const analysis=engine.analyze('tris','',values),chosen=engine.trisStrategies(values,60);
- return {chosen,hot:analysis.positions.map(p=>top(p.frequency,3).map(x=>x.i)),cold:analysis.positions.map(p=>top(p.frequency.map(x=>-x),3).map(x=>x.i)),count:h.length,window:Math.min(60,h.length)};
+ return {chosen,hot:analysis.positions.map(p=>top(p.frequency,3).map(x=>x.i)),cold:analysis.positions.map(p=>top(p.frequency.map(x=>-x),3).map(x=>x.i)),count:h.length,window:Math.min(60,h.length),backtest:analysis.backtest};
 }
 function numberAnalyze(h,game){
  const engine=window.NUMERIQ_PREDICTION_ENGINE,max=game==='chispazo'?28:56,need=game==='chispazo'?5:6,values=h.map(e=>e.value);
  const analysis=engine.analyze(game,'',values),freq=analysis.frequency||Array(max).fill(0);
  const chosen=(analysis.combinations||[]).map(nums=>({nums,score:0}));
- return {chosen,hot:top(freq,5).map(x=>x.i+1),cold:top(freq.map(x=>-x),5).map(x=>x.i+1),count:h.length,window:Math.min(60,h.length)};
+ return {chosen,hot:top(freq,5).map(x=>x.i+1),cold:top(freq.map(x=>-x),5).map(x=>x.i+1),count:h.length,window:Math.min(60,h.length),backtest:analysis.backtest};
 }
 function outputPanel(game,draw,data){
  const tris=game==='tris',name=game.toUpperCase()+(draw?' · '+draw:'');
@@ -30,7 +30,7 @@ function outputPanel(game,draw,data){
  const cold=tris?data.cold.map((a,i)=>'<tr><td>Posición '+(i+1)+'</td><td>'+a.join(' · ')+'</td></tr>').join(''):data.cold.join(' · ');
  const hotBlock=tris?'<table><tbody>'+hot+'</tbody></table>':'<p>'+hot+'</p>',coldBlock=tris?'<table><tbody>'+cold+'</tbody></table>':'<p>'+cold+'</p>';
  const combos=data.chosen.map((c,i)=>'<tr><td>'+String(i+1).padStart(2,'0')+'</td><td><strong>'+(tris?c.value:c.nums.map(n=>String(n).padStart(2,'0')).join(' · '))+'</strong></td><td>'+(typeof c.score==='number'?c.score.toFixed(3):esc(c.score||'—'))+'</td></tr>').join('');
- return '<div class="position-panel"><div class="eyebrow">MOTOR INTELIGENTE · ANÁLISIS INTEGRADO</div><h3>'+esc(name)+'</h3><p class="muted">'+data.count+' resultados válidos · ventana reciente: '+data.window+' · análisis por sorteo independiente</p><div class="freq-grid"><div class="freq-card"><h3>🔥 Más frecuentes</h3>'+hotBlock+'</div><div class="freq-card"><h3>❄️ Menos frecuentes</h3>'+coldBlock+'</div></div><h4>10 combinaciones clasificadas</h4><div style="overflow-x:auto"><table><thead><tr><th>#</th><th>Combinación</th><th>Puntuación relativa</th></tr></thead><tbody>'+combos+'</tbody></table></div><p class="lab-note">Puntuación experimental que combina frecuencia histórica, tendencia reciente, suavizado exponencial, rezago y transiciones; para TRIS también incorpora pares adyacentes. La puntuación ordena candidatos dentro de este análisis: no es una probabilidad de ganar ni una predicción garantizada.</p><button type="button" class="primary-btn" id="saveIntelligentCombos">Guardar las 10 en Centro de Aciertos</button><p id="intelligentSaveStatus" class="muted" aria-live="polite"></p></div>';
+ return '<div class="position-panel"><div class="eyebrow">MOTOR INTELIGENTE · ANÁLISIS INTEGRADO</div><h3>'+esc(name)+'</h3><p class="muted">'+data.count+' resultados válidos · ventana reciente: '+data.window+' · análisis por sorteo independiente</p><div class="freq-grid"><div class="freq-card"><h3>🔥 Más frecuentes</h3>'+hotBlock+'</div><div class="freq-card"><h3>❄️ Menos frecuentes</h3>'+coldBlock+'</div></div><h4>10 combinaciones clasificadas</h4><div style="overflow-x:auto"><table><thead><tr><th>#</th><th>Combinación</th><th>Puntuación relativa</th></tr></thead><tbody>'+combos+'</tbody></table></div><p class="lab-note">Puntuación experimental que combina frecuencia histórica, tendencia reciente, suavizado exponencial, rezago y transiciones; para TRIS también incorpora pares adyacentes. La puntuación ordena candidatos dentro de este análisis: no es una probabilidad de ganar ni una predicción garantizada.</p>'+(data.backtest||'')+'<button type="button" class="primary-btn" id="saveIntelligentCombos">Guardar las 10 en Centro de Aciertos</button><p id="intelligentSaveStatus" class="muted" aria-live="polite"></p></div>';
 }
 function run(){
  const game=$('labGame')?.value||'tris',draw=$('labDraw')?.value||'Mediodía',out=$('labOutput');
@@ -39,7 +39,8 @@ function run(){
   const engine=window.NUMERIQ_PREDICTION_ENGINE;
   const rows=records().filter(r=>r.gameId==='zodiaco').flatMap(r=>Array.isArray(r.entries)?r.entries:(r.values||[]).map(value=>({value}))).map(e=>String(e.value||''));
   const candidates=engine.generateZodiac(rows,10);
-  out.innerHTML='<div class="position-panel"><div class="eyebrow">MOTOR INTELIGENTE 2.6</div><h3>ZODIACO · número y signo</h3><p class="muted">'+rows.length+' registros disponibles. Se conservan juntas las cuatro cifras y el signo.</p><div class="generated">'+candidates.map((v,i)=>'<div class="combo">'+String(i+1).padStart(2,'0')+' · '+esc(v)+'</div>').join('')+'</div><p class="muted">Combinaciones experimentales basadas en frecuencias suavizadas; no son probabilidades ni predicciones garantizadas.</p></div>';
+  const zodiacAudit=engine.backtestZodiac(rows);
+  out.innerHTML='<div class="position-panel"><div class="eyebrow">MOTOR INTELIGENTE 2.6</div><h3>ZODIACO · número y signo</h3><p class="muted">'+rows.length+' registros disponibles. Se conservan juntas las cuatro cifras y el signo.</p><div class="generated">'+candidates.map((v,i)=>'<div class="combo">'+String(i+1).padStart(2,'0')+' · '+esc(v)+'</div>').join('')+'</div><p class="muted">Combinaciones experimentales basadas en frecuencias suavizadas; no son probabilidades ni predicciones garantizadas.</p>'+zodiacAudit;
   return;
  }
  const h=history(game,draw);
