@@ -145,3 +145,13 @@ select,.combo,.freq-card,.latest-card,.position-panel,.track-row,.lab-card{backg
 .pyramid-row span{width:clamp(38px,10vw,52px);height:clamp(40px,10vw,52px);font-size:19px;border-radius:12px}
 .shape-save:disabled{opacity:.8}
 @media(min-width:900px){.shape-stack{grid-template-columns:minmax(0,1fr)}}
+
+
+/* Encabezado: versión y total de datos guardados */
+.topbar .brand-copy{display:flex;flex-direction:column;gap:3px;min-width:0}
+.topbar .brand-copy strong{white-space:nowrap}
+.topbar .brand-status{display:flex!important;align-items:center;gap:5px;margin:0;color:#9aacc5;font-size:8px;line-height:1.2;letter-spacing:.65px;font-weight:700;white-space:nowrap}
+.topbar .brand-status span{color:#80b7ff}
+.topbar .brand-status i{font-style:normal;color:#55708f}
+.topbar .brand-status b{color:#eaf3ff;font-size:9px}
+@media(max-width:390px){.topbar .brand-status{font-size:7px;letter-spacing:.35px;gap:3px}.topbar .brand-copy strong{font-size:14px}}
