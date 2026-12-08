@@ -13,7 +13,18 @@ const games=[
 const zodiac=['Aries','Tauro','Géminis','Cáncer','Leo','Virgo','Libra','Escorpio','Sagitario','Capricornio','Acuario','Piscis'];
 const key='numeriq_ai_data_v1', comboKey='numeriq_ai_combos_v1';
 let records=[];try{records=JSON.parse(localStorage.getItem(key)||'[]');if(!Array.isArray(records))records=[]}catch{}
-let tracked=[];try{tracked=JSON.parse(localStorage.getItem(comboKey)||'[]');if(!Array.isArray(tracked))tracked=[]}catch{}
+// Limpieza única de jugadas/experimentos guardados: conserva intacto el histórico (key).
+const trackedCleanupKey='numeriq_ai_tracked_cleanup_v1';
+let tracked=[];
+try{
+ if(localStorage.getItem(trackedCleanupKey)!=='done'){
+  localStorage.setItem(comboKey,'[]');
+  localStorage.setItem(trackedCleanupKey,'done');
+ }else{
+  tracked=JSON.parse(localStorage.getItem(comboKey)||'[]');
+  if(!Array.isArray(tracked))tracked=[];
+ }
+}catch{tracked=[]}
 let active=null,deferredPrompt=null;const $=s=>document.querySelector(s);
 // Exponer helpers antes de inicializar la interfaz: evita que un error posterior impida importar archivos.
 window.readFileText=readFileText;
