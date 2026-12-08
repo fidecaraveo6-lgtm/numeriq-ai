@@ -563,6 +563,11 @@ function generateMelateCoverage(gameId,count){
  return window.NUMERIQ_PREDICTION_ENGINE.generateNumbers(history,56,6,Math.min(30,count),Date.now()+Math.random()*1000);
 }
 $('#generateBtn').onclick=()=>{
+ let previousTracked=tracked;
+ try{
+  if(!active)throw new Error('Primero selecciona un juego.');
+  const engine=window.NUMERIQ_PREDICTION_ENGINE;
+  if(!engine||typeof engine.generateNumbers!=='function'||typeof engine.generateTris!=='function'||typeof engine.strategyLab!=='function')throw new Error('El motor estadístico no terminó de cargar. Recarga la página e inténtalo otra vez.');
  const n=Math.max(1,Math.min(100,Number($('#amount').value)||10)),draw=selectedDraw(),mode=$('#mode').value,gameLabel=active.name;
  const isCoverageGame=['melate','revancha','revanchita'].includes(active.id)&&mode!=='Adicional';
  // Evita generar primero n combinaciones aleatorias que luego serían descartadas
@@ -583,12 +588,16 @@ $('#generateBtn').onclick=()=>{
  }else{
   out=Array.from({length:n},generateOne);
  }
+ if(!Array.isArray(out)||!out.length)throw new Error('El motor no devolvió combinaciones. Revisa que el historial del juego esté disponible e inténtalo de nuevo.');
  const now=new Date().toISOString();
- const previousTracked=tracked;
+ previousTracked=tracked;
  tracked=tracked.slice();
  out.forEach(value=>tracked.push({id:`${now}-${Math.random().toString(36).slice(2,8)}`,gameId:active.id,gameLabel,draw,mode,value,createdAt:now,recordType:'generated'}));
- const radarHistory=allEntriesFor(active.id,['tris','chispazo'].includes(active.id)?draw:'').map(e=>String(e.value));
- const radarRows=window.NUMERIQ_PREDICTION_ENGINE.strategyLab(active.id,draw,radarHistory,1);
+ let radarRows=[];
+ try{
+  const radarHistory=allEntriesFor(active.id,['tris','chispazo'].includes(active.id)?draw:'').map(e=>String(e.value));
+  radarRows=engine.strategyLab(active.id,draw,radarHistory,1)||[];
+ }catch(radarError){console.warn('NUMERIQ: se omitió el módulo complementario RADAR 1825; el generador principal continúa.',radarError);}
  radarRows.forEach((row,i)=>tracked.push({id:`${now}-radar1825-${i}-${Math.random().toString(36).slice(2,6)}`,gameId:active.id,gameLabel,draw,mode,value:row.combinations[0],createdAt:now,strategy:row.name,recordType:'experiment',strategyFamily:'radar1825'}));
  let classified=`<section class="position-panel" style="grid-column:1/-1"><h3>RADAR 1825 · seis motores independientes</h3><p class="muted">Una propuesta por estrategia, calculada con el histórico de este juego/sorteo. Se guardan en Centro de Aciertos como experimentos para auditar su rendimiento por separado.</p><div class="freq-grid">${radarRows.map(row=>'<div class="freq-card"><h4>'+escapeHtml(row.name)+'</h4><div class="combo">'+escapeHtml(Array.isArray(row.combinations[0])?row.combinations[0].map(v=>String(v).padStart(2,'0')).join(' · '):row.combinations[0])+'</div><small class="muted">Índice relativo: '+Number(row.index).toFixed(2)+'</small></div>').join('')}</div><p class="muted">Los índices son puntuaciones internas, no probabilidades de ganar.</p></section>`;
  if(active.id==='tris'&&mode==='5 cifras'){
@@ -608,7 +617,12 @@ $('#generateBtn').onclick=()=>{
  }
  const comboCards=out.map((v,i)=>active.id==='chispazo'?`<div class="combo" style="display:flex;flex-direction:column;align-items:flex-start;gap:8px"><span style="font-size:12px;letter-spacing:1.2px;opacity:.72;font-weight:700">COMBINACIÓN ${String(i+1).padStart(2,'0')}</span><strong style="font-size:1.12em;letter-spacing:1px">${escapeHtml(v)}</strong></div>`:`<div class="combo">${String(i+1).padStart(2,'0')} · ${escapeHtml(v)}</div>`).join('');
  $('#generated').innerHTML=coveragePanel+classified+comboCards+'<p class="muted" style="grid-column:1/-1">Combinaciones guardadas automáticamente en Centro de Aciertos para seguimiento. No son predicciones.</p>';
-
+ }catch(error){
+  tracked=previousTracked;
+  console.error('NUMERIQ error al generar combinaciones:',error);
+  const panel=$('#generated');
+  if(panel)panel.innerHTML='<section class="position-panel"><h3>No se pudieron generar las combinaciones</h3><p class="muted">'+escapeHtml(error&&error.message?error.message:'Ocurrió un error inesperado. Recarga la página e inténtalo de nuevo.')+'</p><p class="muted">Tus resultados históricos no se modificaron.</p></section>';
+ }
 };
 function matchCombo(combo,result){
  if(combo.gameId==='zodiaco'){
