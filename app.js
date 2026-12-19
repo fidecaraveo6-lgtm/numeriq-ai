@@ -324,7 +324,26 @@ async function syncOfficialTris(){
   status.textContent=`No se pudo actualizar automáticamente: ${err.message} Tus datos guardados no se modificaron.`;
   status.dataset.state='error';
  }finally{
-  btn.disabled=false;btn.textContent='↻ Actualizar resultados TRIS';
+  btn.disabled=false;btn.textContent='↻ Actualizar todos los resultados';
+ }
+}
+async function syncAllOfficialResults(){
+ const status=$('#syncStatus');
+ const btn=$('#syncTrisBtn');
+ if(!btn||btn.disabled)return;
+ // Solo TRIS tiene actualmente un proveedor automático integrado y validado.
+ // Los demás juegos se reportan como pendientes, sin inventar endpoints ni tocar su historial.
+ await syncOfficialTris();
+ const trisState=status?.dataset.state==='success'?'TRIS: actualizado desde la fuente oficial.':'TRIS: no se pudo actualizar; revisa el mensaje anterior.';
+ const unavailable=[
+  'Chispazo: fuente automática pendiente de verificar',
+  'Melate: fuente automática pendiente de verificar',
+  'Revancha: fuente automática pendiente de verificar',
+  'Revanchita: fuente automática pendiente de verificar',
+  'Zodiaco: fuente automática pendiente de verificar'
+ ];
+ if(status){
+  status.textContent='Resultado de actualización general — '+trisState+' '+unavailable.join(' · ')+'. Los historiales de los juegos pendientes permanecieron intactos.';
  }
 }
 function renderLatestResults(){
@@ -745,7 +764,7 @@ window.readFileText=readFileText;
 window.parseCSV=parseCSV;
 window.importRows=importRows;
 window.restoreBackup=restoreBackup;
-$('#syncTrisBtn')?.addEventListener('click',syncOfficialTris);
+$('#syncTrisBtn')?.addEventListener('click',syncAllOfficialResults);
 $('#importGame').addEventListener('change',()=>{$('#importDrawWrap').hidden=!['tris','chispazo'].includes($('#importGame').value);$('#importDrawLabel').textContent=$('#importGame').value==='chispazo'?'Sorteo Chispazo del archivo':'Sorteo TRIS del archivo';$('#importDraw').innerHTML=($('#importGame').value==='chispazo'?chispazoDraws:trisDraws).map(m=>`<option>${m}</option>`).join('')});
 $('#csvFile').dataset.numeriqBound='1';$('#csvFile').addEventListener('change',async e=>{const f=e.target.files&&e.target.files[0],status=$('#importStatus');if(!f)return;if(status)status.textContent='Archivo seleccionado: '+f.name+'. Leyendo…';try{const raw=await readFileText(f);if(status)status.textContent='Archivo leído. Analizando…';importRows(parseCSV(raw),f.name,$('#importGame').value,$('#importDraw').value)}catch(err){if(status)status.textContent='Error CSV: '+(err.message||String(err));console.error(err)}finally{e.target.value=''}});
 $('#clearBtn').onclick=()=>{if(confirm('¿Borrar todos los registros históricos importados guardados en este dispositivo? Las combinaciones guardadas no se borrarán.')){const previousRecords=records;records=[];if(!persist()){records=previousRecords;$('#importStatus').textContent='No se pudo borrar el historial porque no fue posible guardar el cambio. Tus datos anteriores se conservaron.';return}$('#importStatus').textContent='Historial importado borrado.'}};
