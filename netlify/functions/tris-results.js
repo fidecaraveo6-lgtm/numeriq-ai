@@ -3,17 +3,17 @@ const SOURCE = 'https://www.loterianacional.gob.mx/Tris/Resultados';
 
 function clean(value) {
   return String(value || '')
-    .replace(/<script[\\s\\S]*?<\\/script>/gi, ' ')
-    .replace(/<style[\\s\\S]*?<\\/style>/gi, ' ')
+    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
     .replace(/<[^>]+>/g, ' ')
     .replace(/&nbsp;|&#160;/gi, ' ')
     .replace(/&amp;/gi, '&').replace(/&quot;/gi, '"')
     .replace(/&#39;|&apos;/gi, "'").replace(/&lt;/gi, '<').replace(/&gt;/gi, '>')
-    .replace(/\\s+/g, ' ').trim();
+    .replace(/\s+/g, ' ').trim();
 }
 
 function normalize(value) {
-  return clean(value).normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase();
+  return clean(value).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 }
 
 function drawFromLabel(label) {
@@ -28,11 +28,11 @@ function drawFromLabel(label) {
 
 function parseRows(html) {
   const found = new Map();
-  const pageDate = (clean(html).match(/Fecha\\s+(\\d{1,2}[/-]\\d{1,2}[/-]\\d{4})/i) || [])[1] || '';
-  const rows = html.match(/<tr\\b[^>]*>[\\s\\S]*?<\\/tr>/gi) || [];
+  const pageDate = (clean(html).match(/Fecha\s+(\d{1,2}[/-]\d{1,2}[/-]\d{4})/i) || [])[1] || '';
+  const rows = html.match(/<tr\b[^>]*>[\s\S]*?<\/tr>/gi) || [];
 
   for (const row of rows) {
-    const cells = (row.match(/<t[dh]\\b[^>]*>[\\s\\S]*?<\\/t[dh]>/gi) || []).map(clean);
+    const cells = (row.match(/<t[dh]\b[^>]*>[\s\S]*?<\/t[dh]>/gi) || []).map(clean);
     if (cells.length < 3) continue;
 
     // El portal muestra el tipo de sorteo explícitamente en la tabla de resultados
@@ -40,11 +40,11 @@ function parseRows(html) {
     const drawIndex = cells.findIndex(cell => !!drawFromLabel(cell));
     if (drawIndex < 0) continue;
 
-    const number = cells.find(cell => /^\\d{4,6}$/.test(cell));
-    const value = cells.map(cell => cell.replace(/[\\s–—-]/g, '')).find(cell => /^\\d{5}$/.test(cell));
+    const number = cells.find(cell => /^\d{4,6}$/.test(cell));
+    const value = cells.map(cell => cell.replace(/[\s–—-]/g, '')).find(cell => /^\d{5}$/.test(cell));
     if (!number || !value) continue;
 
-    const date = cells.find(cell => /^\\d{1,2}[/-]\\d{1,2}[/-]\\d{4}$/.test(cell)) || pageDate;
+    const date = cells.find(cell => /^\d{1,2}[/-]\d{1,2}[/-]\d{4}$/.test(cell)) || pageDate;
     const multiplier = cells.find(cell => /^(si|sí|no)$/i.test(cell)) || '';
     const draw = drawFromLabel(cells[drawIndex]);
 
