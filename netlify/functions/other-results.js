@@ -30,7 +30,7 @@ function parseChispazo(html) {
     if(nums.length!==5||nums.some(n=>!Number.isInteger(n)||n<1||n>28)||new Set(nums).size!==5) continue;
     const date=cells.map(dateValue).find(Boolean)||'';
     const joined=cells.join(' ').toLowerCase();
-    const draw=/clasico/.test(joined)?'De las 9 de la noche':'De las 3 de la tarde';
+    const draw=/clasico/.test(joined)?'De las 9 de la noche':/de las tres|de las 3/.test(joined)?'De las 3 de la tarde':'';\n    if(!draw) continue;
     out.push({gameId:'chispazo',draw,drawNo,value:nums.map(n=>String(n).padStart(2,'0')).join(' · '),date});
   }
   const unique=new Map();
@@ -54,7 +54,7 @@ function parseMelate(html) {
     if(!no||!match) continue;
     const nums=match[1].trim().split(/\\s+/).map(Number);
     if(nums.length!==6||nums.some(n=>!Number.isInteger(n)||n<1||n>56)||new Set(nums).size!==6) continue;
-    out.push({gameId:game,draw:'',drawNo:no,value:nums.map(n=>String(n).padStart(2,'0')).join(' · ')+(match[2]?' · '+String(Number(match[2])).padStart(2,'0'):''),date});
+    out.push({gameId:game,draw:'',drawNo:no,value:nums.map(n=>String(n).padStart(2,'0')).join(' · '),additional:match[2]||'',date});
   }
   return out;
 }
