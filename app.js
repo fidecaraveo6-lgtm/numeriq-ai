@@ -255,7 +255,8 @@ function allEntriesFor(gameId,draw=''){
 async function syncOfficialTris(){
  const btn=$('#syncTrisBtn'),status=$('#syncStatus');
  if(!btn||btn.disabled)return;
- btn.disabled=true;btn.textContent='Consultando Lotería Nacional…';
+ btn.disabled=true;btn.textContent='Consultando fuente oficial TRIS…';
+ status.dataset.state='loading';
  status.textContent='Conectando con la fuente oficial y verificando cada número de sorteo…';
  const beforeRecords=JSON.parse(JSON.stringify(records)),beforeTracked=JSON.parse(JSON.stringify(tracked));
  try{
