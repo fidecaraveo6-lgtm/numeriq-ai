@@ -125,7 +125,7 @@
     const digits=Number($('radar5xDigits').value);
     const history=entriesFor(draw);
     const status=$('radar5xStatus'),out=$('radar5xResults');
-    if(history.length<10){status.textContent=`Este sorteo tiene ${history.length} resultados válidos. Importa al menos 10 resultados de TRIS · ${draw} para ejecutar el análisis.`;out.innerHTML='';return;}
+    if(history.length<1){status.textContent=`Este sorteo todavía no tiene resultados TRIS válidos. Importa al menos un resultado de TRIS · ${draw} para ejecutar las cinco estrategias.`;out.innerHTML='';return;}
     const candidates=STRATEGIES.map(strategy=>({...strategy,...buildCandidate(history,digits,strategy)}));
     const now=new Date().toISOString();
     const tracked=readArray(COMBO_KEY);
