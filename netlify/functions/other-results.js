@@ -65,7 +65,7 @@ function parseMelate(html) {
     const chunk=textOf(section.html);
     const no=(chunk.match(/Sorteo\s*:?[ \n]*(\d{3,6})/i)||[])[1];
     const date=dateValue((chunk.match(/Fecha\s*:?[ \n]*(\d{1,2}[/-]\d{1,2}[/-]\d{4})/i)||[])[1]);
-    const match=chunk.match(/Combinaci[oó]n ganadora\s*((?:0?[1-9]|[1-5]\d)(?:\s+(?:0?[1-9]|[1-5]\d)){5})(?:\s*[-–]\s*((?:0?[1-9]|[1-5]\d)))?/i);
+    const match=chunk.match(/Combinaci[oó]n ganadora\s*(\d{1,2}(?:\s+\d{1,2}){5})(?:\s*[-–]\s*(\d{1,2}))?/i);
     if(!no||!date||!match) continue;
     const nums=match[1].trim().split(/\s+/).map(Number);
     if(nums.length!==6||nums.some(n=>!Number.isInteger(n)||n<1||n>56)||new Set(nums).size!==6) continue;
