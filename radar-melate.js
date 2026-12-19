@@ -13,7 +13,11 @@ function records(){try{return JSON.parse(localStorage.getItem(DATA)||'[]')}catch
 function history(){
  const rows=records().filter(r=>r&&r.gameId==='melate');
  const all=rows.flatMap(r=>Array.isArray(r.entries)?r.entries:(r.values||[]).map(value=>({value,date:r.date||''})));
- return all.map(e=>({date:e.date||'',nums:String(e.value||'').split(/[\s,;·-]+/).map(Number).filter(n=>Number.isInteger(n)&&n>=1&&n<=56)})).filter(x=>x.nums.length===6);
+ const rank=(s)=>{const v=String(s||'').trim();let m=v.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);if(m)return Date.UTC(+m[1],+m[2]-1,+m[3]);m=v.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})/);if(m)return Date.UTC(+m[3],+m[2]-1,+m[1]);const t=Date.parse(v);return Number.isFinite(t)?t:0;};
+ return all.map((e,i)=>({date:e.date||'',_i:i,_rank:rank(e.date),nums:String(e.value||'').split(/[\\s,;·-]+/).map(Number).filter(n=>Number.isInteger(n)&&n>=1&&n<=56)}))
+  .filter(x=>x.nums.length===6)
+  .sort((a,b)=>a._rank&&b._rank?a._rank-b._rank:a._rank?1:b._rank?-1:a._i-b._i)
+  .map(({date,nums})=>({date,nums}));
 }
 function scoreSets(h){
  const freq=Array(57).fill(0),recent=Array(57).fill(0),gap=Array(57).fill(h.length+1),pairs={};
