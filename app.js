@@ -329,23 +329,54 @@ async function syncOfficialTris(){
  }
 }
 async function syncAllOfficialResults(){
- const status=$('#syncStatus');
- const btn=$('#syncTrisBtn');
+ const status=$('#syncStatus'),btn=$('#syncTrisBtn');
  if(!btn||btn.disabled)return;
- // Solo TRIS tiene actualmente un proveedor automático integrado y validado.
- // Los demás juegos se reportan como pendientes, sin inventar endpoints ni tocar su historial.
- await syncOfficialTris();
- const trisState=status?.dataset.state==='success'?'TRIS: actualizado desde la fuente oficial.':'TRIS: no se pudo actualizar; revisa el mensaje anterior.';
- const unavailable=[
-  'Chispazo: fuente automática pendiente de verificar',
-  'Melate: fuente automática pendiente de verificar',
-  'Revancha: fuente automática pendiente de verificar',
-  'Revanchita: fuente automática pendiente de verificar',
-  'Zodiaco: fuente automática pendiente de verificar'
- ];
- if(status){
-  status.textContent='Resultado de actualización general — '+trisState+' '+unavailable.join(' · ')+'. Los historiales de los juegos pendientes permanecieron intactos.';
- }
+ btn.disabled=true;btn.textContent='Actualizando juegos…';
+ const report=[];
+ try{
+  // TRIS mantiene su rutina oficial, su validación y su guardado protegido.
+  btn.disabled=false;
+  await syncOfficialTris();
+  report.push(status?.dataset.state==='success'?'TRIS: actualizado':'TRIS: revisar error de fuente');
+  btn.disabled=true;btn.textContent='Consultando otros juegos…';
+ }catch(e){report.push('TRIS: '+(e.message||'error'));}
+ const beforeRecords=JSON.parse(JSON.stringify(records)),beforeTracked=JSON.parse(JSON.stringify(tracked));
+ try{
+  const response=await fetch('/.netlify/functions/other-results',{headers:{Accept:'application/json'},cache:'no-store'});
+  if(!response.ok)throw new Error('Servicio adicional respondió '+response.status);
+  const payload=await response.json();
+  if(!payload||payload.ok!==true||!Array.isArray(payload.results))throw new Error('Respuesta de fuentes adicionales no válida.');
+  let added=0,duplicates=0;
+  const allowed=new Set(['chispazo','melate','revancha','revanchita']);
+  for(const item of payload.results){
+   if(!allowed.has(item.gameId)||!/^\\d{3,6}$/.test(String(item.drawNo||''))||!item.date)continue;
+   const draw=item.gameId==='chispazo'?String(item.draw||''):'';
+   if(item.gameId==='chispazo'&&!chispazoDraws.includes(draw))continue;
+   const tokens=String(item.value||'').split(/[ ·,;\\s]+/).filter(Boolean);
+   const expected=item.gameId==='chispazo'?5:6,max=item.gameId==='chispazo'?28:56;
+   const nums=tokens.map(Number);
+   if(nums.length!==expected||nums.some(n=>!Number.isInteger(n)||n<1||n>max)||new Set(nums).size!==expected)continue;
+   const value=item.gameId==='chispazo'?nums.map(n=>String(n).padStart(2,'0')).join(' · '):nums.map(n=>String(n).padStart(2,'0')).join(' · ');
+   let record=records.find(r=>r.gameId===item.gameId&&(r.draw||'')===draw&&(r.mode||'')==='');
+   if(!record){const game=games.find(g=>g.id===item.gameId);record={gameId:item.gameId,draw,mode:'',values:[],entries:[],name:game?.name||item.gameId,gameLabel:draw?game.name+' · '+draw:(game?.name||item.gameId),count:0,file:'Actualización oficial Lotería Nacional',date:''};records.push(record);}
+   if(!Array.isArray(record.entries))record.entries=(record.values||[]).map(v=>({value:v,date:record.date||''}));
+   const idx=record.entries.findIndex(e=>String(e.drawNo||e.sourceId||'')===String(item.drawNo));
+   const entry={gameId:item.gameId,draw,mode:'',value,date:item.date,drawNo:String(item.drawNo),sourceId:String(item.drawNo),additional:item.additional||'',importedAt:new Date().toISOString()};
+   if(idx>=0){record.entries[idx]={...record.entries[idx],...entry};duplicates++;}
+   else{record.entries.push(entry);added++;}
+   record.values=record.entries.map(e=>String(e.value));record.count=record.entries.length;
+   record.date=record.entries.map(e=>e.date).filter(Boolean).sort((a,b)=>dateRank(a)-dateRank(b)).at(-1)||record.date;
+  }
+  if(added||duplicates){
+   if(!persist()){records=beforeRecords;tracked=beforeTracked;throw new Error('No se pudo guardar; el historial previo se conservó.');}
+  }
+  report.push('Chispazo/Melate/Revancha/Revanchita: '+added+' nuevos, '+duplicates+' ya registrados.');
+  if(payload.errors&&Object.keys(payload.errors).length)report.push('Avisos de fuente: '+Object.entries(payload.errors).map(([k,v])=>k+': '+v).join(' | '));
+ }catch(e){records=beforeRecords;tracked=beforeTracked;report.push('Fuentes adicionales: '+(e.message||'no disponibles')+'. Se conservó el historial.');}
+ report.push('Zodiaco: integración pendiente de validar número y signo.');
+ status.textContent='Actualización general — '+report.join(' ');
+ status.dataset.state='partial';
+ btn.disabled=false;btn.textContent='↻ Actualizar todos los resultados';
 }
 function renderLatestResults(){
  const targets=[];
