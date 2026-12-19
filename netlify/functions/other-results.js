@@ -5,35 +5,35 @@ const SOURCES = {
 };
 function textOf(html) {
   return String(html || '')
-    .replace(/<script[\\s\\S]*?<\\/script>/gi,' ')
-    .replace(/<style[\\s\\S]*?<\\/style>/gi,' ')
+    .replace(/<script[\s\S]*?<\/script>/gi,' ')
+    .replace(/<style[\s\S]*?<\/style>/gi,' ')
     .replace(/<[^>]+>/g,' ')
     .replace(/&nbsp;|&#160;/gi,' ')
     .replace(/&amp;/gi,'&').replace(/&quot;/gi,'"')
     .replace(/&#39;|&apos;/gi,"'")
-    .replace(/\\s+/g,' ').trim();
+    .replace(/\s+/g,' ').trim();
 }
 function dateValue(s) {
-  const m=String(s||'').match(/(\\d{1,2})[/-](\\d{1,2})[/-](\\d{4})/);
+  const m=String(s||'').match(/(\d{1,2})[/-](\d{1,2})[/-](\d{4})/);
   return m ? m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0') : '';
 }
 function parseChispazo(html) {
   // La página oficial sí publica sorteo, fecha y combinación, pero sus filas
   // históricas no identifican de forma inequívoca el horario de cada sorteo.
   // No deducir "3 de la tarde" o "9 de la noche" por orden/paridad del folio.
-  const rows=html.match(/<tr\\b[^>]*>[\\s\\S]*?<\\/tr>/gi)||[];
+  const rows=html.match(/<tr\b[^>]*>[\s\S]*?<\/tr>/gi)||[];
   const out=[];
   for(const row of rows) {
-    const cells=(row.match(/<t[dh]\\b[^>]*>[\\s\\S]*?<\\/t[dh]>/gi)||[]).map(textOf);
+    const cells=(row.match(/<t[dh]\b[^>]*>[\s\S]*?<\/t[dh]>/gi)||[]).map(textOf);
     if(cells.length<3) continue;
     const joined=cells.join(' ').toLowerCase();
-    const draw=/9\\s*(de la noche|pm)|de las nueve/.test(joined)?'De las 9 de la noche':
-      /3\\s*(de la tarde|pm)|de las tres/.test(joined)?'De las 3 de la tarde':'';
+    const draw=/9\s*(de la noche|pm)|de las nueve/.test(joined)?'De las 9 de la noche':
+      /3\s*(de la tarde|pm)|de las tres/.test(joined)?'De las 3 de la tarde':'';
     if(!draw) continue;
-    const drawNo=cells.find(x=>/^\\d{4,6}$/.test(x));
-    const value=cells.map(x=>x.match(/(?:^|\\s)(\\d{1,2}(?:\\s+\\d{1,2}){4})(?:\\s|$)/)?.[1]).find(Boolean);
+    const drawNo=cells.find(x=>/^\d{4,6}$/.test(x));
+    const value=cells.map(x=>x.match(/(?:^|\s)(\d{1,2}(?:\s+\d{1,2}){4})(?:\s|$)/)?.[1]).find(Boolean);
     if(!drawNo||!value) continue;
-    const nums=value.trim().split(/\\s+/).map(Number);
+    const nums=value.trim().split(/\s+/).map(Number);
     if(nums.length!==5||nums.some(n=>!Number.isInteger(n)||n<1||n>28)||new Set(nums).size!==5) continue;
     const date=cells.map(dateValue).find(Boolean)||'';
     if(!date) continue;
@@ -49,7 +49,7 @@ function parseChispazo(html) {
   return [...unique.values()];
 }
 function headingSections(html) {
-  const re=/<h([1-6])\\b[^>]*>([\\s\\S]*?)<\\/h\\1>/gi, heads=[];
+  const re=/<h([1-6])\b[^>]*>([\s\S]*?)<\/h\1>/gi, heads=[];
   let m;
   while((m=re.exec(html))) heads.push({level:Number(m[1]),label:textOf(m[2]).toLowerCase(),start:m.index,end:re.lastIndex});
   return heads.map((h,i)=>({label:h.label,html:html.slice(h.end,heads.slice(i+1).find(n=>n.level<=h.level)?.start||html.length)}));
@@ -63,11 +63,11 @@ function parseMelate(html) {
     const section=sections.find(s=>s.label.replace(/[^a-z]/g,'')===label);
     if(!section) continue;
     const chunk=textOf(section.html);
-    const no=(chunk.match(/Sorteo\\s*:?[ \\n]*(\\d{3,6})/i)||[])[1];
-    const date=dateValue((chunk.match(/Fecha\\s*:?[ \\n]*(\\d{1,2}[/-]\\d{1,2}[/-]\\d{4})/i)||[])[1]);
-    const match=chunk.match(/Combinaci[oó]n ganadora\\s*((?:0?[1-9]|[1-5]\\d)(?:\\s+(?:0?[1-9]|[1-5]\\d)){5})(?:\\s*[-–]\\s*((?:0?[1-9]|[1-5]\\d)))?/i);
+    const no=(chunk.match(/Sorteo\s*:?[ \n]*(\d{3,6})/i)||[])[1];
+    const date=dateValue((chunk.match(/Fecha\s*:?[ \n]*(\d{1,2}[/-]\d{1,2}[/-]\d{4})/i)||[])[1]);
+    const match=chunk.match(/Combinaci[oó]n ganadora\s*((?:0?[1-9]|[1-5]\d)(?:\s+(?:0?[1-9]|[1-5]\d)){5})(?:\s*[-–]\s*((?:0?[1-9]|[1-5]\d)))?/i);
     if(!no||!date||!match) continue;
-    const nums=match[1].trim().split(/\\s+/).map(Number);
+    const nums=match[1].trim().split(/\s+/).map(Number);
     if(nums.length!==6||nums.some(n=>!Number.isInteger(n)||n<1||n>56)||new Set(nums).size!==6) continue;
     const additional=match[2]?Number(match[2]):'';
     if(additional!==''&&(!Number.isInteger(additional)||additional<1||additional>56)) continue;
