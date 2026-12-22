@@ -18,35 +18,33 @@ function dateValue(s) {
   return m ? m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0') : '';
 }
 function parseChispazo(html) {
-  // La página oficial sí publica sorteo, fecha y combinación, pero sus filas
-  // históricas no identifican de forma inequívoca el horario de cada sorteo.
-  // No deducir "3 de la tarde" o "9 de la noche" por orden/paridad del folio.
+  // La tabla histórica oficial contiene folio, fecha y combinación, pero no
+  // etiqueta cada fila con el horario. Se asigna por orden SOLO cuando existen
+  // exactamente dos sorteos en la misma fecha: primero De las 3, luego Clásico.
+  // Si falta uno, se omite esa fecha para no adivinar el horario.
   const rows=html.match(/<tr\b[^>]*>[\s\S]*?<\/tr>/gi)||[];
-  const out=[];
+  const byDate=new Map();
   for(const row of rows) {
     const cells=(row.match(/<t[dh]\b[^>]*>[\s\S]*?<\/t[dh]>/gi)||[]).map(textOf);
     if(cells.length<3) continue;
-    const joined=cells.join(' ').toLowerCase();
-    const draw=/9\s*(de la noche|pm)|de las nueve/.test(joined)?'De las 9 de la noche':
-      /3\s*(de la tarde|pm)|de las tres/.test(joined)?'De las 3 de la tarde':'';
-    if(!draw) continue;
-    const drawNo=cells.find(x=>/^\d{4,6}$/.test(x));
+    const drawNo=cells.map(x=>x.trim()).find(x=>/^\d{4,6}$/.test(x));
+    const date=cells.map(dateValue).find(Boolean)||'';
     const value=cells.map(x=>x.match(/(?:^|\s)(\d{1,2}(?:\s+\d{1,2}){4})(?:\s|$)/)?.[1]).find(Boolean);
-    if(!drawNo||!value) continue;
+    if(!drawNo||!date||!value) continue;
     const nums=value.trim().split(/\s+/).map(Number);
     if(nums.length!==5||nums.some(n=>!Number.isInteger(n)||n<1||n>28)||new Set(nums).size!==5) continue;
-    const date=cells.map(dateValue).find(Boolean)||'';
-    if(!date) continue;
-    out.push({gameId:'chispazo',draw,drawNo,value:nums.map(n=>String(n).padStart(2,'0')).join(' · '),date});
+    if(!byDate.has(date))byDate.set(date,[]);
+    byDate.get(date).push({drawNo,value:nums.map(n=>String(n).padStart(2,'0')).join(' · '),date});
   }
-  const unique=new Map();
-  for(const x of out) {
-    const key=x.draw+'|'+x.drawNo, prior=unique.get(key);
-    if(prior&&(prior.value!==x.value||prior.date!==x.date)) throw new Error('Chispazo: sorteo duplicado con valores contradictorios.');
-    unique.set(key,x);
+  const out=[];
+  for(const [date,items] of byDate) {
+    const unique=[...new Map(items.map(x=>[x.drawNo,x])).values()].sort((a,b)=>Number(a.drawNo)-Number(b.drawNo));
+    if(unique.length!==2) continue;
+    out.push({...unique[0],gameId:'chispazo',draw:'De las 3 de la tarde'});
+    out.push({...unique[1],gameId:'chispazo',draw:'De las 9 de la noche'});
   }
-  if(!unique.size) throw new Error('Chispazo: la fuente oficial muestra resultados, pero no etiqueta el horario por fila. Se omitió la importación para no mezclar los sorteos de las 3 y las 9.');
-  return [...unique.values()];
+  if(!out.length) throw new Error('Chispazo: no se pudieron identificar con certeza los dos sorteos de una misma fecha. No se asignaron horarios por suposición.');
+  return out;
 }
 function headingSections(html) {
   const re=/<h([1-6])\b[^>]*>([\s\S]*?)<\/h\1>/gi, heads=[];
