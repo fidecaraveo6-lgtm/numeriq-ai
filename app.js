@@ -371,9 +371,10 @@ async function syncAllOfficialResults(){
    if(!persist()){records=beforeRecords;tracked=beforeTracked;throw new Error('No se pudo guardar; el historial previo se conservó.');}
   }
   report.push('Chispazo/Melate/Revancha/Revanchita: '+added+' nuevos, '+duplicates+' ya registrados.');
-  if(payload.errors&&Object.keys(payload.errors).length)report.push('Avisos de fuente: '+Object.entries(payload.errors).map(([k,v])=>k+': '+v).join(' | '));
+  if(payload.errors&&Object.keys(payload.errors).length)report.push('Fuentes con error: '+Object.entries(payload.errors).map(([k,v])=>k+': '+v).join(' | '));
+  if(!added&&!duplicates)report.push('No se incorporaron resultados adicionales; revisa los errores de cada fuente antes de confiar en el historial.');
  }catch(e){records=beforeRecords;tracked=beforeTracked;report.push('Fuentes adicionales: '+(e.message||'no disponibles')+'. Se conservó el historial.');}
- report.push('Zodiaco: integración pendiente de validar número y signo.');
+ report.push('Zodiaco: no se actualizó automáticamente; requiere validar la lista oficial de premios para extraer número y signo sin alterar el historial.');
  status.textContent='Actualización general — '+report.join(' ');
  status.dataset.state='partial';
  btn.disabled=false;btn.textContent='↻ Actualizar todos los resultados';
