@@ -349,10 +349,10 @@ async function syncAllOfficialResults(){
   let added=0,duplicates=0;
   const allowed=new Set(['chispazo','melate','revancha','revanchita']);
   for(const item of payload.results){
-   if(!allowed.has(item.gameId)||!/^\\d{3,6}$/.test(String(item.drawNo||''))||!item.date)continue;
+   if(!allowed.has(item.gameId)||!/^\d{3,6}$/.test(String(item.drawNo||''))||!item.date)continue;
    const draw=item.gameId==='chispazo'?String(item.draw||''):'';
    if(item.gameId==='chispazo'&&!chispazoDraws.includes(draw))continue;
-   const tokens=String(item.value||'').split(/[ ·,;\\s]+/).filter(Boolean);
+   const tokens=String(item.value||'').split(/[ ·,;\s]+/).filter(Boolean);
    const expected=item.gameId==='chispazo'?5:6,max=item.gameId==='chispazo'?28:56;
    const nums=tokens.map(Number);
    if(nums.length!==expected||nums.some(n=>!Number.isInteger(n)||n<1||n>max)||new Set(nums).size!==expected)continue;
