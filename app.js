@@ -546,31 +546,30 @@ function generateMelateCoverage(gameId,count){
  }
  return chosenRows;
 }
-$('#generateBtn').onclick=()=>{
- const n=5,draw=selectedDraw(),mode=$('#mode').value,gameLabel=active.name;
+$('#generateBtn').onclick=$('#generateBtn').onclick=()=>{
+ const n=Math.max(1,Math.min(100,Number($('#amount').value)||10)),draw=selectedDraw(),mode=$('#mode').value,gameLabel=active.name;
  const isCoverageGame=['melate','revancha','revanchita'].includes(active.id)&&mode!=='Adicional';
- let out=[],coveragePanel='',classified='',strategyRows=[];
+ // Evita generar primero n combinaciones aleatorias que luego serían descartadas
+ // por el generador de cobertura de Melate/Revancha/Revanchita.
+ let out=[],coveragePanel='';
  if(isCoverageGame){
-  const rows=generateMelateCoverage(active.id,n);
+  const rows=generateMelateCoverage(active.id,Math.min(n,30));
   out=rows.map(row=>row.map(v=>String(v).padStart(2,'0')).join(' · '));
   const unique=new Set(rows.flat());
-  coveragePanel='<section class="position-panel" style="grid-column:1/-1"><h3>Cobertura inteligente · '+escapeHtml(active.name)+'</h3><p class="muted">'+rows.length+' jugadas · '+unique.size+' números distintos cubiertos de 56. El algoritmo favorece diversidad entre jugadas y equilibrio descriptivo.</p><p class="muted">La cobertura no aumenta la probabilidad matemática de una combinación individual ni garantiza premios.</p></section>';
- }else if(active.id==='tris'&&mode==='5 cifras'){
-  // Radar 5X: cinco estrategias distintas y cinco jugadas totales, sin extras.
-  strategyRows=trisStrategyRows(draw).slice(0,5);
-  out=strategyRows.map(r=>r.value);
-  classified='<section class="position-panel" style="grid-column:1/-1"><h3>Radar 5X · cinco estrategias</h3><p class="muted">Cinco jugadas seleccionadas con estrategias distintas. El índice es una puntuación interna, no una probabilidad de ganar.</p><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th>ID</th><th>Estrategia</th><th>R1</th><th>R2</th><th>R3</th><th>R4</th><th>R5</th><th>Índice</th></tr></thead><tbody>'+strategyRows.map((r,i)=>'<tr><td>#'+String(i+1).padStart(2,'0')+'</td><td>'+escapeHtml(r.name)+'</td>'+r.value.split('').map(d=>'<td style="text-align:center;padding:6px">'+d+'</td>').join('')+'<td>'+r.score+'/100</td></tr>').join('')+'</tbody></table></div><p class="muted">Las cinco jugadas se guardan en Centro de Aciertos para evaluar su rendimiento posterior.</p></section>';
+  coveragePanel=`<section class="position-panel" style="grid-column:1/-1"><h3>Cobertura inteligente · ${escapeHtml(active.name)}</h3><p class="muted">${rows.length} jugadas · ${unique.size} números distintos cubiertos de 56. El algoritmo favorece diversidad entre jugadas y equilibrio descriptivo.</p><p class="muted">La cobertura no aumenta la probabilidad matemática de una combinación individual ni garantiza premios.</p></section>`;
  }else{
   out=Array.from({length:n},generateOne);
  }
  const now=new Date().toISOString();
- if(strategyRows.length){
-  strategyRows.forEach((r,i)=>tracked.push({id:now+'-radar5x-'+i+'-'+Math.random().toString(36).slice(2,6),gameId:'tris',gameLabel:'TRIS',draw,mode:'5 cifras',value:r.value,createdAt:now,strategy:r.name}));
- }else{
-  out.forEach(value=>tracked.push({id:now+'-'+Math.random().toString(36).slice(2,8),gameId:active.id,gameLabel,draw,mode,value,createdAt:now}));
+ out.forEach(value=>tracked.push({id:`${now}-${Math.random().toString(36).slice(2,8)}`,gameId:active.id,gameLabel,draw,mode,value,createdAt:now}));
+ let classified='';
+ if(active.id==='tris'&&mode==='5 cifras'){
+  const rows=trisStrategyRows(draw);
+  rows.forEach((r,i)=>tracked.push({id:`${now}-sniper-${i}-${Math.random().toString(36).slice(2,6)}`,gameId:'tris',gameLabel:'TRIS',draw,mode:'5 cifras',value:r.value,createdAt:now,strategy:r.name}));
+  classified=`<section class="position-panel" style="grid-column:1/-1"><h3>10 jugadas clasificadas · Motor experimental</h3><p class="muted">Estrategias calculadas con el histórico seleccionado. La puntuación es un índice interno, no una probabilidad de ganar.</p><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th>ID</th><th>Estrategia</th><th>R1</th><th>R2</th><th>R3</th><th>R4</th><th>R5</th><th>Índice</th></tr></thead><tbody>${rows.map((r,i)=>`<tr><td>#${String(i+1).padStart(2,'0')}</td><td>${escapeHtml(r.name)}</td>${r.value.split('').map(d=>`<td style="text-align:center;padding:6px">${d}</td>`).join('')}<td>${r.score}/100</td></tr>`).join('')}</tbody></table></div><p class="muted">También se guardaron en Centro de Aciertos para evaluación posterior.</p></section>`;
  }
  localStorage.setItem(comboKey,JSON.stringify(tracked));
- $('#generated').innerHTML=coveragePanel+classified+out.map((v,i)=>'<div class="combo">'+String(i+1).padStart(2,'0')+' · '+escapeHtml(v)+'</div>').join('')+'<p class="muted" style="grid-column:1/-1">Se guardaron exactamente cinco combinaciones en Centro de Aciertos para seguimiento. No son predicciones.</p>';
+ $('#generated').innerHTML=coveragePanel+classified+out.map((v,i)=>`<div class="combo">${String(i+1).padStart(2,'0')} · ${escapeHtml(v)}</div>`).join('')+'<p class="muted" style="grid-column:1/-1">Combinaciones guardadas automáticamente en Centro de Aciertos para seguimiento. No son predicciones.</p>';
  renderCombos();
 };
 function matchCombo(combo,result){
