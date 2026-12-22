@@ -624,61 +624,36 @@ $('#generateBtn').onclick=()=>{
  try{
   if(!active)throw new Error('Primero selecciona un juego.');
   const engine=window.NUMERIQ_PREDICTION_ENGINE;
-  if(!engine||typeof engine.generateNumbers!=='function'||typeof engine.generateTris!=='function'||typeof engine.strategyLab!=='function')throw new Error('El motor estadístico no terminó de cargar. Recarga la página e inténtalo otra vez.');
- const n=Math.max(1,Math.min(100,Number($('#amount').value)||10)),draw=selectedDraw(),mode=$('#mode').value,gameLabel=active.name;
- const isCoverageGame=['melate','revancha','revanchita'].includes(active.id)&&mode!=='Adicional';
- // Evita generar primero n combinaciones aleatorias que luego serían descartadas
- // por el generador de cobertura de Melate/Revancha/Revanchita.
- let out=[],coveragePanel='';
- if(isCoverageGame){
-  const rows=generateMelateCoverage(active.id,Math.min(n,30));
- out=rows.map(row=>row.map(v=>String(v).padStart(2,'0')).join(' · '));
-  const unique=new Set(rows.flat());
-  coveragePanel=`<section class="position-panel" style="grid-column:1/-1"><h3>Cobertura inteligente · ${escapeHtml(active.name)}</h3><p class="muted">${rows.length} jugadas · ${unique.size} números distintos cubiertos de 56. El algoritmo favorece diversidad entre jugadas y equilibrio descriptivo.</p><p class="muted">La cobertura no aumenta la probabilidad matemática de una combinación individual ni garantiza premios.</p></section>`;
- }else if(active.id==='tris'){
-  if(mode==='Pares'){
-   out=window.NUMERIQ_PREDICTION_ENGINE.generateTris(trisHistoryForDraw(draw),n,2,60,Date.now()+Math.random()*100000);
+  if(!engine||typeof engine.generateNumbers!=='function'||typeof engine.generateTris!=='function')throw new Error('El motor estadístico no terminó de cargar. Recarga la página e inténtalo otra vez.');
+  const n=5,draw=selectedDraw(),mode=$('#mode').value,gameLabel=active.name;
+  const isCoverageGame=['melate','revancha','revanchita'].includes(active.id)&&mode!=='Adicional';
+  let out=[],coveragePanel='';
+  if(isCoverageGame){
+   const rows=generateMelateCoverage(active.id,5);
+   out=rows.map(row=>row.map(v=>String(v).padStart(2,'0')).join(' · '));
+   const unique=new Set(rows.flat());
+   coveragePanel='<section class="position-panel"><h3>Cobertura de cinco jugadas · '+escapeHtml(active.name)+'</h3><p class="muted">'+rows.length+' jugadas y '+unique.size+' números distintos cubiertos. La cobertura es descriptiva; no garantiza premios.</p></section>';
+  }else if(active.id==='tris'&&mode==='5 cifras'){
+   // Radar 5X: exactamente cinco estrategias, sin familias ni jugadas extra.
+   out=trisStrategyRows(draw).slice(0,5).map(row=>row.value);
+  }else if(active.id==='tris'){
+   if(mode==='Pares')out=engine.generateTris(trisHistoryForDraw(draw),5,2,60,Date.now()+Math.random()*100000);
+   else{const digits=mode==='3 cifras'?3:mode==='4 cifras'?4:5;out=trisCandidatesFromHistory(trisHistoryForDraw(draw),5,digits,30);}
   }else{
-   const digits=mode==='3 cifras'?3:mode==='4 cifras'?4:5;
-   out=trisCandidatesFromHistory(trisHistoryForDraw(draw),n,digits,30);
+   out=Array.from({length:5},generateOne);
   }
- }else{
-  out=Array.from({length:n},generateOne);
- }
- if(!Array.isArray(out)||!out.length)throw new Error('El motor no devolvió combinaciones. Revisa que el historial del juego esté disponible e inténtalo de nuevo.');
- const now=new Date().toISOString();
- previousTracked=tracked;
- tracked=tracked.slice();
- out.forEach(value=>tracked.push({id:`${now}-${Math.random().toString(36).slice(2,8)}`,gameId:active.id,gameLabel,draw,mode,value,createdAt:now,recordType:'generated'}));
- let radarRows=[];
- try{
-  const radarHistory=allEntriesFor(active.id,['tris','chispazo'].includes(active.id)?draw:'').map(e=>String(e.value));
-  radarRows=engine.strategyLab(active.id,draw,radarHistory,1)||[];
- }catch(radarError){console.warn('NUMERIQ: se omitió el módulo complementario RADAR 1825; el generador principal continúa.',radarError);}
- radarRows.forEach((row,i)=>tracked.push({id:`${now}-radar1825-${i}-${Math.random().toString(36).slice(2,6)}`,gameId:active.id,gameLabel,draw,mode,value:row.combinations[0],createdAt:now,strategy:row.name,recordType:'experiment',strategyFamily:'radar1825'}));
- let classified=`<section class="position-panel" style="grid-column:1/-1"><h3>RADAR 1825 · seis motores independientes</h3><p class="muted">Una propuesta por estrategia, calculada con el histórico de este juego/sorteo. Se guardan en Centro de Aciertos como experimentos para auditar su rendimiento por separado.</p><div class="freq-grid">${radarRows.map(row=>'<div class="freq-card"><h4>'+escapeHtml(row.name)+'</h4><div class="combo">'+escapeHtml(Array.isArray(row.combinations[0])?row.combinations[0].map(v=>String(v).padStart(2,'0')).join(' · '):row.combinations[0])+'</div><small class="muted">Índice relativo: '+Number(row.index).toFixed(2)+'</small></div>').join('')}</div><p class="muted">Los índices son puntuaciones internas, no probabilidades de ganar.</p></section>`;
- if(active.id==='tris'&&mode==='5 cifras'){
-  // Familia A: diez estrategias originales, conservadas sin cambios.
-  const rows=trisStrategyRows(draw);
-  rows.forEach((r,i)=>tracked.push({id:`${now}-original-${i}-${Math.random().toString(36).slice(2,6)}`,gameId:'tris',gameLabel:'TRIS',draw,mode:'5 cifras',value:r.value,createdAt:now,strategy:r.name,recordType:'experiment',strategyFamily:'original'}));
-  // Familia B: dos combinaciones por ventana histórica (7, 15, 30 y 60).
-  const windowRows=[7,15,30,60].flatMap(windowSize=>trisCandidatesFromHistory(trisHistoryForDraw(draw),2,5,windowSize).map((value,index)=>({name:`VENTANA ${windowSize} · COMBO ${index+1}`,value,windowSize})));
-  windowRows.forEach((r,i)=>tracked.push({id:`${now}-window-${r.windowSize}-${i}-${Math.random().toString(36).slice(2,6)}`,gameId:'tris',gameLabel:'TRIS',draw,mode:'5 cifras',value:r.value,createdAt:now,strategy:r.name,recordType:'experiment',strategyFamily:'window',windowSize:r.windowSize}));
-  const renderRows=(list,offset=0)=>list.map((r,i)=>`<tr><td>#${String(offset+i+1).padStart(2,'0')}</td><td>${escapeHtml(r.name)}</td>${r.value.split('').map(d=>`<td style="text-align:center;padding:6px">${d}</td>`).join('')}</tr>`).join('');
-  classified+=`<section class="position-panel" style="grid-column:1/-1"><h3>Familia A · 10 estrategias originales</h3><p class="muted">Se conservan las diez estrategias originales. Cada una usa exclusivamente el historial del sorteo seleccionado.</p><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th>ID</th><th>Estrategia</th><th>R1</th><th>R2</th><th>R3</th><th>R4</th><th>R5</th></tr></thead><tbody>${renderRows(rows)}</tbody></table></div><h3>Familia B · Ventanas históricas</h3><p class="muted">Ocho combinaciones adicionales: dos por ventana de 7, 15, 30 y 60 resultados. Cada ventana usa únicamente el historial anterior del sorteo seleccionado.</p><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th>ID</th><th>Estrategia</th><th>R1</th><th>R2</th><th>R3</th><th>R4</th><th>R5</th></tr></thead><tbody>${renderRows(windowRows,10)}</tbody></table></div><p class="muted">Las 18 combinaciones experimentales se guardan en Centro de Aciertos para comparar su rendimiento. El RADAR 5X permanece como análisis independiente.</p></section>`;
- }
- if(!persist(true,true,true,true)){
-  tracked=previousTracked;
-  $('#generated').innerHTML='<p class="muted">No se pudieron guardar las combinaciones. No se confirmó el guardado; descarga un respaldo y libera espacio antes de intentarlo de nuevo.</p>';
-  return;
- }
- const comboCards=out.map((v,i)=>active.id==='chispazo'?`<div class="combo" style="display:flex;flex-direction:column;align-items:flex-start;gap:8px"><span style="font-size:12px;letter-spacing:1.2px;opacity:.72;font-weight:700">COMBINACIÓN ${String(i+1).padStart(2,'0')}</span><strong style="font-size:1.12em;letter-spacing:1px">${escapeHtml(v)}</strong></div>`:`<div class="combo">${String(i+1).padStart(2,'0')} · ${escapeHtml(v)}</div>`).join('');
- $('#generated').innerHTML=coveragePanel+classified+comboCards+'<p class="muted" style="grid-column:1/-1">Combinaciones guardadas automáticamente en Centro de Aciertos para seguimiento. No son predicciones.</p>';
+  if(!Array.isArray(out)||!out.length)throw new Error('El motor no devolvió combinaciones. Revisa que el historial del juego esté disponible e inténtalo de nuevo.');
+  out=out.slice(0,5);
+  const now=new Date().toISOString();
+  previousTracked=tracked;tracked=tracked.slice();
+  out.forEach((value,i)=>tracked.push({id:now+'-'+i+'-'+Math.random().toString(36).slice(2,8),gameId:active.id,gameLabel,draw,mode,value,createdAt:now,recordType:'generated'}));
+  if(!persist(true,true,true,true)){tracked=previousTracked;$('#generated').innerHTML='<p class="muted">No se pudieron guardar las cinco combinaciones. Tus resultados históricos no se modificaron.</p>';return;}
+  const comboCards=out.map((v,i)=>active.id==='chispazo'?'<div class="combo" style="display:flex;flex-direction:column;align-items:flex-start;gap:8px"><span style="font-size:12px;letter-spacing:1.2px;opacity:.72;font-weight:700">COMBINACIÓN '+String(i+1).padStart(2,'0')+'</span><strong style="font-size:1.12em;letter-spacing:1px">'+escapeHtml(v)+'</strong></div>':'<div class="combo">'+String(i+1).padStart(2,'0')+' · '+escapeHtml(v)+'</div>').join('');
+  $('#generated').innerHTML=coveragePanel+comboCards+'<p class="muted" style="grid-column:1/-1">Se guardaron exactamente cinco combinaciones en Centro de Aciertos. Son propuestas experimentales, no predicciones ni garantía de premio.</p>';
  }catch(error){
   tracked=previousTracked;
   console.error('NUMERIQ error al generar combinaciones:',error);
-  const panel=$('#generated');
-  if(panel)panel.innerHTML='<section class="position-panel"><h3>No se pudieron generar las combinaciones</h3><p class="muted">'+escapeHtml(error&&error.message?error.message:'Ocurrió un error inesperado. Recarga la página e inténtalo de nuevo.')+'</p><p class="muted">Tus resultados históricos no se modificaron.</p></section>';
+  const panel=$('#generated');if(panel)panel.innerHTML='<section class="position-panel"><h3>No se pudieron generar las combinaciones</h3><p class="muted">'+escapeHtml(error&&error.message?error.message:'Ocurrió un error inesperado. Recarga la página e inténtalo de nuevo.')+'</p><p class="muted">Tus resultados históricos no se modificaron.</p></section>';
  }
 };
 function matchCombo(combo,result){
